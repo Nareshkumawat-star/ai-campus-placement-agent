@@ -16,6 +16,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Enable auto-merge for Dependabot PRs
+    allow:
+      - dependency-type: "direct"
+      - dependency-type: "indirect"
 
   # Maintain dependencies for Python pip packages
   - package-ecosystem: "pip"
@@ -33,6 +37,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Enable auto-merge for Dependabot PRs
+    allow:
+      - dependency-type: "direct"
+      - dependency-type: "indirect"
 
   # Maintain dependencies for JavaScript npm packages
   - package-ecosystem: "npm"
@@ -50,3 +58,7 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Enable auto-merge for Dependabot PRs
+    allow:
+      - dependency-type: "direct"
+      - dependency-type: "indirect"
