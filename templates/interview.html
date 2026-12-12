@@ -122,9 +122,9 @@
       <div class="col-lg-8">
         <div class="card glass-card p-4 border-0">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h4 class="fw-bold mb-0">
+            <h1 class="h4 fw-bold mb-0">
               <i class="fa-solid fa-comments text-primary me-2"></i> Mock Interview Simulator
-            </h4>
+            </h1>
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <div class="form-check form-switch mb-0 bg-light border rounded-pill px-3 py-1 d-flex align-items-center gap-2" title="Automatically read questions aloud using AI Voice Synthesis">
                 <input class="form-check-input ms-0 mt-0" type="checkbox" id="toggleAutoTTS" checked>
@@ -147,9 +147,9 @@
                   <i class="fa-solid fa-sliders me-1 text-primary"></i> <span id="timedConfigLabel">2m Tech / 3m Behav</span>
                 </button>
                 <div class="dropdown-menu dropdown-menu-end p-3 shadow rounded-4 border-0" style="min-width: 290px;" aria-labelledby="btnTimedConfig">
-                  <h6 class="dropdown-header px-0 text-dark fw-bold mb-2">
+                  <div class="h6 dropdown-header px-0 text-dark fw-bold mb-2">
                     <i class="fa-solid fa-stopwatch text-danger me-1"></i> Question Time Limits
-                  </h6>
+                  </div>
                   <p class="small text-muted mb-3">Configure countdown limits per round. Answers auto-submit when the countdown reaches zero.</p>
                   <div class="mb-2">
                     <label for="selectTechTimeLimit" class="form-label small fw-semibold text-secondary mb-1">Technical Questions:</label>
@@ -278,10 +278,11 @@
             {% endif %}
           </div>
           
+          <!-- Screen Reader Dynamic Live Announcer (kept outside chat log so it is not nested) -->
+          <div id="interviewLiveAnnouncer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
           <!-- Chat area -->
-          <div class="chat-window d-flex flex-column" id="chatContainer" role="log" aria-live="polite" aria-relevant="additions text">
-            <!-- Screen Reader Dynamic Live Announcer -->
-            <div id="interviewLiveAnnouncer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="chat-window d-flex flex-column" id="chatContainer" role="log" aria-label="Interview conversation">
             <!-- Welcoming message -->
             <div class="chat-bubble chat-bubble-agent" role="article">
               <div class="d-flex justify-content-between align-items-start mb-1">
@@ -564,7 +565,7 @@
                   <div class="col-sm-4">
                     <div class="card border-0 bg-primary-subtle p-3 rounded-3 text-center shadow-sm">
                       <span class="small fw-semibold text-primary text-uppercase">Avg Technical Score</span>
-                      <h3 class="fw-bold text-primary mb-0 mt-1" id="scorecardTechScore">--</h3>
+                      <div class="h3 fw-bold text-primary mb-0 mt-1" id="scorecardTechScore">--</div>
                       <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar bg-primary" id="progressBarTech" role="progressbar" style="width: 0%"></div>
                       </div>
@@ -573,7 +574,7 @@
                   <div class="col-sm-4">
                     <div class="card border-0 bg-success-subtle p-3 rounded-3 text-center shadow-sm">
                       <span class="small fw-semibold text-success text-uppercase">Avg Communication</span>
-                      <h3 class="fw-bold text-success mb-0 mt-1" id="scorecardCommScore">--</h3>
+                      <div class="h3 fw-bold text-success mb-0 mt-1" id="scorecardCommScore">--</div>
                       <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar bg-success" id="progressBarComm" role="progressbar" style="width: 0%"></div>
                       </div>
@@ -582,7 +583,7 @@
                   <div class="col-sm-4">
                     <div class="card border-0 bg-info-subtle p-3 rounded-3 text-center shadow-sm">
                       <span class="small fw-semibold text-info text-uppercase">Verbal Clarity</span>
-                      <h3 class="fw-bold text-info mb-0 mt-1" id="scorecardClarityScore">--</h3>
+                      <div class="h3 fw-bold text-info mb-0 mt-1" id="scorecardClarityScore">--</div>
                       <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar bg-info" id="progressBarClarity" role="progressbar" style="width: 0%"></div>
                       </div>
@@ -593,7 +594,7 @@
                 <!-- Strengths & Weak Areas Summary (#496) -->
                 {% if session_summary and (session_summary.strengths or session_summary.weak_areas) %}
                   <div class="card border rounded-3 p-3 mb-3 bg-white shadow-xs" id="inlineStrengthsWeaknessesCard">
-                    <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-award text-primary me-2"></i>Performance Summary: Strengths &amp; Targeted Focus Areas</h6>
+                    <h2 class="h6 fw-bold text-dark mb-2"><i class="fa-solid fa-award text-primary me-2"></i>Performance Summary: Strengths &amp; Targeted Focus Areas</h2>
                     <div class="row g-3">
                       <div class="col-md-6">
                         <span class="small fw-bold text-success d-block mb-1"><i class="fa-solid fa-circle-check me-1"></i>Key Strengths:</span>
@@ -657,7 +658,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Eye-Contact Focus</small>
-                      <h5 class="fw-bold mb-0 text-success" id="telemetryEyeScore">--%</h5>
+                      <div class="h5 fw-bold mb-0 text-success" id="telemetryEyeScore">--%</div>
                       <small class="text-secondary" id="telemetryEyeStatus">Looking Centered</small>
                     </div>
                   </div>
@@ -665,7 +666,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Composure / Stability</small>
-                      <h5 class="fw-bold mb-0 text-primary" id="telemetryComposureScore">--%</h5>
+                      <div class="h5 fw-bold mb-0 text-primary" id="telemetryComposureScore">--%</div>
                       <small class="text-secondary" id="telemetryComposureStatus">Calm &amp; Steady</small>
                     </div>
                   </div>
@@ -673,7 +674,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Speaking Cadence</small>
-                      <h5 class="fw-bold mb-0 text-info" id="telemetryCadenceWpm">-- WPM</h5>
+                      <div class="h5 fw-bold mb-0 text-info" id="telemetryCadenceWpm">-- WPM</div>
                       <small class="text-secondary" id="telemetryCadenceStatus">Natural Pacing</small>
                     </div>
                   </div>
@@ -681,7 +682,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Verbal Fillers</small>
-                      <h5 class="fw-bold mb-0 text-warning" id="telemetryFillerCount">0</h5>
+                      <div class="h5 fw-bold mb-0 text-warning" id="telemetryFillerCount">0</div>
                       <small class="text-secondary" id="telemetryFillerList">Clean speech</small>
                     </div>
                   </div>
@@ -844,9 +845,9 @@
             <!-- Outline Builder View Container (#608) -->
             <div id="outlineModeContainer" class="card border rounded-3 p-3 bg-light-subtle mb-3 d-none">
               <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
-                <h6 class="fw-bold mb-0 text-dark small">
+                <h2 class="h6 fw-bold mb-0 text-dark small">
                   <i class="fa-solid fa-table-list text-primary me-1"></i> Structured Answer Outline
-                </h6>
+                </h2>
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" id="outlineScoreBadge">
                   Structure Score: 0/100
                 </span>
@@ -856,19 +857,19 @@
               </p>
               <div class="row g-2 mb-2">
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">1. Introduction / Situation</label>
+                  <label for="outlineIntro" class="form-label small fw-semibold text-secondary mb-1">1. Introduction / Situation</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineIntro" placeholder="Context, situation, or high-level concept...">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">2. Main Point / Task</label>
+                  <label for="outlineMain" class="form-label small fw-semibold text-secondary mb-1">2. Main Point / Task</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineMain" placeholder="Core approach, responsibility, or mechanism...">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">3. Example / Execution</label>
+                  <label for="outlineExample" class="form-label small fw-semibold text-secondary mb-1">3. Example / Execution</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineExample" placeholder="Hands-on action taken, practical implementation...">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">4. Conclusion / Outcome</label>
+                  <label for="outlineConclusion" class="form-label small fw-semibold text-secondary mb-1">4. Conclusion / Outcome</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineConclusion" placeholder="Impact, result, trade-offs, or lesson learned...">
                 </div>
               </div>
@@ -905,7 +906,7 @@
               {% set interview_quota = rate_limit_status('interview_eval') %}
               <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
-                  <small class="text-muted" id="submitShortcutHint">Press <kbd>Ctrl+Enter</kbd> or <kbd>Cmd+Enter</kbd> to submit. Recommended: 30+ words for complete evaluation.</small>
+                  <small class="text-muted" id="submitShortcutHint">Press <kbd>Enter</kbd> to send, <kbd>Shift+Enter</kbd> for a new line. Recommended: 30+ words for complete evaluation.</small>
                   <small id="draftStatusBadge" class="badge bg-light text-secondary border small d-none" aria-live="polite"></small>
                 </div>
                 <div class="d-flex align-items-center gap-3">
@@ -961,7 +962,7 @@
         <!-- Interview progress indicator card -->
         <div class="card glass-card p-4 border-0 mb-4">
           <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="fw-bold mb-0"><i class="fa-solid fa-chart-line text-primary me-2"></i> Session Progress</h5>
+            <h2 class="h5 fw-bold mb-0"><i class="fa-solid fa-chart-line text-primary me-2"></i> Session Progress</h2>
             <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill py-1 px-3 small">
               {{ active_round|default('All Rounds') }}
             </span>
@@ -1000,9 +1001,9 @@
         <!-- Company-Specific Interview Preparation Card (#541) -->
         <div class="card glass-card p-4 border-0 mb-4" id="companyPrepCard">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h5 class="fw-bold mb-0">
+            <h2 class="h5 fw-bold mb-0">
               <i class="fa-solid fa-building-user text-primary me-2"></i> Company Prep Guide
-            </h5>
+            </h2>
             <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill py-1 px-2 small fw-semibold" id="companyPrepCommunityBadge" title="Maintained by community contributors">
               <i class="fa-solid fa-users me-1"></i> Community-Contributed
             </span>
@@ -1045,9 +1046,9 @@
 
           <!-- Typical Hiring Rounds -->
           <div class="mb-3">
-            <h6 class="fw-bold small text-dark mb-2 d-flex align-items-center">
+            <h3 class="h6 fw-bold small text-dark mb-2 d-flex align-items-center">
               <i class="fa-solid fa-layer-group text-primary me-2"></i> Typical Hiring Rounds
-            </h6>
+            </h3>
             <ol class="list-group list-group-numbered list-group-flush rounded-3 border-0 bg-light p-2 mb-3" id="companyPrepRoundsList">
               {% if company_prep and company_prep.typical_rounds %}
                 {% for round in company_prep.typical_rounds %}
@@ -1066,9 +1067,9 @@
 
           <!-- Commonly Tested Topics -->
           <div class="mb-3">
-            <h6 class="fw-bold small text-dark mb-2 d-flex align-items-center">
+            <h3 class="h6 fw-bold small text-dark mb-2 d-flex align-items-center">
               <i class="fa-solid fa-tags text-primary me-2"></i> Commonly Tested Topics
-            </h6>
+            </h3>
             <div class="d-flex flex-wrap gap-1 mb-3" id="companyPrepTopicsList">
               {% if company_prep and company_prep.commonly_tested_topics %}
                 {% for topic in company_prep.commonly_tested_topics %}
@@ -1086,9 +1087,9 @@
 
           <!-- Preparation Tips -->
           <div class="mb-3">
-            <h6 class="fw-bold small text-dark mb-2 d-flex align-items-center">
+            <h3 class="h6 fw-bold small text-dark mb-2 d-flex align-items-center">
               <i class="fa-solid fa-lightbulb text-warning me-2"></i> Preparation Tips
-            </h6>
+            </h3>
             <ul class="list-unstyled mb-2" id="companyPrepTipsList">
               {% if company_prep and company_prep.preparation_tips %}
                 {% for tip in company_prep.preparation_tips %}
@@ -1121,7 +1122,7 @@
         {% set last_eval = interview.answers[-1].evaluation if interview.answers else None %}
         <div class="card glass-card p-4 border-0 {% if not last_eval %}d-none{% endif %}" id="evaluationPanel">
           <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-            <h5 class="fw-bold mb-0"><i class="fa-solid fa-gauge-high text-primary me-2"></i> Response Evaluation</h5>
+            <h2 class="h5 fw-bold mb-0"><i class="fa-solid fa-gauge-high text-primary me-2"></i> Response Evaluation</h2>
             <span class="badge bg-secondary-subtle text-dark border rounded-pill px-2 py-1 small {% if not (last_eval and last_eval.time_display) %}d-none{% endif %}" id="evalTimingBadge">
               <i class="fa-regular fa-clock text-primary me-1"></i> <span id="evalTimingText">{{ last_eval.time_display|capitalize if last_eval and last_eval.time_display else '' }}</span>
             </span>
@@ -1246,7 +1247,7 @@
             <!-- Suggested Model STAR Polish Rewrite Accordion -->
             <div class="accordion accordion-flush" id="accordionStarRewrite">
               <div class="accordion-item bg-transparent">
-                <h6 class="accordion-header" id="headingStarRewrite">
+                <h3 class="h6 accordion-header" id="headingStarRewrite">
                   <button class="accordion-button collapsed px-0 py-2 small fw-bold text-primary bg-transparent shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStarRewrite" aria-expanded="false" aria-controls="collapseStarRewrite">
                     <i class="fa-solid fa-wand-magic-sparkles me-1"></i> View Coach's Model STAR Rewrite
                   </button>
@@ -1301,7 +1302,7 @@
               <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1 fw-semibold" id="codingDifficultyBadge">Medium</span>
               <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-3 py-1 fw-semibold" id="codingCategoryBadge">Data Structures &amp; Algorithms</span>
             </div>
-            <h3 class="fw-bold mb-0 text-dark" id="codingProblemTitle">Loading DSA Challenge...</h3>
+            <h2 class="h3 fw-bold mb-0 text-dark" id="codingProblemTitle">Loading DSA Challenge...</h2>
           </div>
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <label for="selectCodingDifficulty" class="small fw-semibold text-secondary d-none d-sm-inline">Difficulty:</label>
@@ -1321,26 +1322,26 @@
         <!-- Left Column: Problem Details, Constraints, Examples -->
         <div class="col-lg-5">
           <div class="card glass-card p-4 border-0 h-100">
-            <h5 class="fw-bold mb-3 text-primary">
+            <h3 class="h5 fw-bold mb-3 text-primary">
               <i class="fa-solid fa-file-code me-2"></i> Problem Description
-            </h5>
+            </h3>
             <div id="codingProblemDesc" class="text-secondary small mb-3 lh-base">
               Loading problem statement and algorithmic context...
             </div>
 
-            <h6 class="fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-arrow-right-to-bracket text-primary me-1"></i> Input / Output Format</h6>
+            <h4 class="h6 fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-arrow-right-to-bracket text-primary me-1"></i> Input / Output Format</h4>
             <div class="p-3 bg-light rounded-3 border small mb-3">
               <div class="mb-1"><b>Input:</b> <span id="codingInputFormat" class="text-secondary">Standard arguments</span></div>
               <div><b>Output:</b> <span id="codingOutputFormat" class="text-secondary">Computed result</span></div>
             </div>
 
-            <h6 class="fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-triangle-exclamation text-warning me-1"></i> Constraints</h6>
+            <h4 class="h6 fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-triangle-exclamation text-warning me-1"></i> Constraints</h4>
             <ul id="codingConstraintsList" class="small text-secondary mb-3 ps-3">
               <li>1 &lt;= N &lt;= 10^5</li>
               <li>Optimal algorithmic complexity expected.</li>
             </ul>
 
-            <h6 class="fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-list-check text-success me-1"></i> Examples</h6>
+            <h4 class="h6 fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-list-check text-success me-1"></i> Examples</h4>
             <div id="codingExamplesContainer" class="d-flex flex-column gap-2 mb-3">
               <!-- Populated dynamically -->
             </div>
@@ -1387,9 +1388,9 @@
             <div id="codingResultsPanel" class="d-none">
               <hr class="my-3"/>
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h5 class="fw-bold mb-0">
+                <h3 class="h5 fw-bold mb-0">
                   <i class="fa-solid fa-square-poll-vertical text-primary me-2"></i> Assessment Results
-                </h5>
+                </h3>
                 <div>
                   <span class="badge rounded-pill px-3 py-2 fw-semibold" id="codingVerdictBadge">Pending</span>
                 </div>
@@ -1430,14 +1431,14 @@
               </div>
 
               <!-- Test Cases Breakdown -->
-              <h6 class="fw-bold text-dark mb-2 small"><i class="fa-solid fa-vial-circle-check text-primary me-1"></i> Test Case Execution Results</h6>
+              <h4 class="h6 fw-bold text-dark mb-2 small"><i class="fa-solid fa-vial-circle-check text-primary me-1"></i> Test Case Execution Results</h4>
               <div id="testCasesContainer" class="d-flex flex-column gap-2 mb-3">
                 <!-- Test cases populated dynamically -->
               </div>
 
               <!-- Feedback and Optimization Suggestions -->
               <div class="p-3 bg-light rounded-3 border small">
-                <h6 class="fw-bold text-dark mb-1 small"><i class="fa-solid fa-lightbulb text-warning me-1"></i> Algorithmic Feedback &amp; Suggestions</h6>
+                <h4 class="h6 fw-bold text-dark mb-1 small"><i class="fa-solid fa-lightbulb text-warning me-1"></i> Algorithmic Feedback &amp; Suggestions</h4>
                 <p id="codeFeedbackText" class="text-secondary mb-2 lh-base">--</p>
                 <ul id="codeSuggestionsList" class="mb-0 text-secondary ps-3">
                 </ul>
@@ -1457,9 +1458,9 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-0 pb-0">
-          <h5 class="modal-title fw-bold" id="completionModalLabel">
+          <h2 class="h5 modal-title fw-bold" id="completionModalLabel">
             <i class="fa-solid fa-trophy text-warning me-2"></i> Mock Interview Completed!
-          </h5>
+          </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4 text-center">
@@ -1468,7 +1469,7 @@
               Placement Ready
             </span>
           </div>
-          <h2 class="fw-bold mb-2">Overall Interview Score: <span id="modalOverallScore" class="text-primary">--</span>/100</h2>
+          <h3 class="h2 fw-bold mb-2">Overall Interview Score: <span id="modalOverallScore" class="text-primary">--</span>/100</h3>
           <p class="text-secondary small mb-4" id="modalSummaryFeedback">
             Congratulations on completing your mock placement interview session! Review your performance metrics below.
           </p>
@@ -1477,21 +1478,21 @@
             <div class="col-md-4">
               <div class="card bg-light border-0 p-3 rounded-3 text-center">
                 <span class="small text-muted fw-semibold">HR Evaluation</span>
-                <h4 class="fw-bold my-1 text-primary" id="modalHrScore">--</h4>
+                <div class="h4 fw-bold my-1 text-primary" id="modalHrScore">--</div>
                 <span class="small text-secondary">Communication clarity</span>
               </div>
             </div>
             <div class="col-md-4">
               <div class="card bg-light border-0 p-3 rounded-3 text-center">
                 <span class="small text-muted fw-semibold">Technical Round</span>
-                <h4 class="fw-bold my-1 text-primary" id="modalTechScore">--</h4>
+                <div class="h4 fw-bold my-1 text-primary" id="modalTechScore">--</div>
                 <span class="small text-secondary">Technical accuracy</span>
               </div>
             </div>
             <div class="col-md-4">
               <div class="card bg-light border-0 p-3 rounded-3 text-center">
                 <span class="small text-muted fw-semibold">Behavioral Round</span>
-                <h4 class="fw-bold my-1 text-primary" id="modalBehScore">--</h4>
+                <div class="h4 fw-bold my-1 text-primary" id="modalBehScore">--</div>
                 <span class="small text-secondary">STAR structure</span>
               </div>
             </div>
@@ -1535,26 +1536,26 @@
 
           <!-- Comprehensive Performance Breakdown Card (#267) -->
           <div class="card border rounded-3 p-3 mb-4 text-start bg-white shadow-sm" id="modalCompetencyBreakdownCard">
-            <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Competency & Skills Breakdown</h6>
+            <h4 class="h6 fw-bold text-dark mb-3"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Competency & Skills Breakdown</h4>
             <div class="row g-3 mb-3" id="modalCompetencyPillars">
               <div class="col-6 col-md-3 text-center border-end">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-code text-primary me-1"></i>Technical</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownTechScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownTechScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownTechRating">--</span>
               </div>
               <div class="col-6 col-md-3 text-center border-end">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-comments text-success me-1"></i>Communication</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownCommScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownCommScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownCommRating">--</span>
               </div>
               <div class="col-6 col-md-3 text-center border-end">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-brain text-warning me-1"></i>Problem-Solving</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownProbScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownProbScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownProbRating">--</span>
               </div>
               <div class="col-6 col-md-3 text-center">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-bullseye text-danger me-1"></i>Relevance</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownRelScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownRelScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownRelRating">--</span>
               </div>
             </div>
@@ -1626,9 +1627,9 @@
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-bottom-0 pb-0">
           <div>
-            <h5 class="modal-title fw-bold" id="useMyStoriesModalLabel">
+            <h2 class="h5 modal-title fw-bold" id="useMyStoriesModalLabel">
               <i class="fa-solid fa-star text-warning me-2"></i>My Behavioural Stories Bank
-            </h5>
+            </h2>
             <p class="small text-muted mb-0">
               Suggested STAR stories matching your current question's competencies.
             </p>
