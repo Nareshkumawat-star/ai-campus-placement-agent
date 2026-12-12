@@ -111,6 +111,7 @@ from utils.pdf_reader import (
     check_pdf_format_compatibility,
     check_resume_format_compatibility,
     get_or_compute_format_compatibility,
+    validate_pdf_content,
 )
 from utils.gemini import (
     AIAnalysisError,
@@ -132,6 +133,7 @@ from .common import (
     _require_authenticated_student,
     _saved_job_description_fields,
     coordinator_agent,
+    extract_validated_temp_resume_text,
     get_analysis,
     get_available_companies,
     get_resume_review_cache,
@@ -3542,6 +3544,13 @@ def api_evaluate_resume_format_compatibility():
             raw_bytes = uploaded_file.read()
             ext = os.path.splitext(uploaded_file.filename)[1].lower()
             if ext == ".pdf":
+                is_valid_pdf, pdf_err = validate_pdf_content(raw_bytes)
+                if not is_valid_pdf:
+                    return jsonify({
+                        "status": "error",
+                        "success": False,
+                        "error": pdf_err,
+                    }), 400
                 format_compat = check_pdf_format_compatibility(raw_bytes)
             else:
                 format_compat = check_resume_format_compatibility(raw_bytes, "")
@@ -4733,24 +4742,10 @@ def compare_resumes_view():
         name_v2 = "Resume Version 2"
 
         if file_v1 and file_v1.filename:
-            name_v1 = secure_filename(file_v1.filename)
-            path_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_v1_{name_v1}")
-            file_v1.save(path_v1)
-            try:
-                text_v1 = extract_text_from_file(path_v1)
-            finally:
-                if os.path.exists(path_v1):
-                    os.remove(path_v1)
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_v1_")
 
         if file_v2 and file_v2.filename:
-            name_v2 = secure_filename(file_v2.filename)
-            path_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_v2_{name_v2}")
-            file_v2.save(path_v2)
-            try:
-                text_v2 = extract_text_from_file(path_v2)
-            finally:
-                if os.path.exists(path_v2):
-                    os.remove(path_v2)
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_v2_")
 
         if not text_v1 or not text_v2:
             err_msg = "Please provide content for both resume versions to compare."
@@ -4829,32 +4824,18 @@ def session_resume_compare_view():
         name_v1 = "Version 1"
         name_v2 = "Version 2"
 
-        # If file_v1 provided, extract text and clean up
+        # If file_v1 provided, validate before saving, extract text, and clean up
         if file_v1 and file_v1.filename:
-            name_v1 = secure_filename(file_v1.filename)
-            temp_path_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_sess_v1_{name_v1}")
-            file_v1.save(temp_path_v1)
-            try:
-                text_v1 = extract_text_from_file(temp_path_v1)
-            finally:
-                if os.path.exists(temp_path_v1):
-                    os.remove(temp_path_v1)
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_sess_v1_")
 
         # If text_v1 not provided, fallback to active session resume
         if not text_v1 and flask_session.get("active_resume_text"):
             text_v1 = flask_session["active_resume_text"]
             name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
-        # If file_v2 provided, extract text and clean up
+        # If file_v2 provided, validate before saving, extract text, and clean up
         if file_v2 and file_v2.filename:
-            name_v2 = secure_filename(file_v2.filename)
-            temp_path_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_sess_v2_{name_v2}")
-            file_v2.save(temp_path_v2)
-            try:
-                text_v2 = extract_text_from_file(temp_path_v2)
-            finally:
-                if os.path.exists(temp_path_v2):
-                    os.remove(temp_path_v2)
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_sess_v2_")
 
         if not text_v1:
             err_msg = "Please provide Version 1 (Baseline) content or upload a baseline resume."
@@ -4944,29 +4925,18 @@ def api_session_resume_compare():
     target_role = payload.get("target_role") or request.form.get("target_role") or flask_session.get("active_target_role", "Software Engineer")
     job_description = payload.get("job_description") or request.form.get("job_description")
 
-    if file_v1 and file_v1.filename:
-        name_v1 = secure_filename(file_v1.filename)
-        temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
-        file_v1.save(temp_v1)
-        try:
-            text_v1 = extract_text_from_file(temp_v1)
-        finally:
-            if os.path.exists(temp_v1):
-                os.remove(temp_v1)
+    try:
+        if file_v1 and file_v1.filename:
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_api_v1_")
 
-    if not text_v1 and flask_session.get("active_resume_text"):
-        text_v1 = flask_session["active_resume_text"]
-        name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
+        if not text_v1 and flask_session.get("active_resume_text"):
+            text_v1 = flask_session["active_resume_text"]
+            name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
-    if file_v2 and file_v2.filename:
-        name_v2 = secure_filename(file_v2.filename)
-        temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
-        file_v2.save(temp_v2)
-        try:
-            text_v2 = extract_text_from_file(temp_v2)
-        finally:
-            if os.path.exists(temp_v2):
-                os.remove(temp_v2)
+        if file_v2 and file_v2.filename:
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_api_v2_")
+    except (ValueError, ScannedPDFError) as ve:
+        return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 
     if not text_v1 or not text_v2:
         return jsonify({
@@ -6540,11 +6510,72 @@ def api_generate_project_readme():
     """
     Generates a grounded Markdown README outline from a pasted or selected project description.
     """
-    from utils.readme_generator_service import generate_project_readme
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
 
-    payload = request.get_json(silent=True) or request.form
-    description = payload.get("description", "")
-    project_title = payload.get("project_title", "")
+    from utils.resume_library_service import (
+        resume_library_service,
+        ResumeLimitExceededError
+    )
+
+    label = request.form.get("label", "").strip()
+    role_focus = request.form.get("role_focus", "General").strip()
+    pasted_text = request.form.get("resume_text", "").strip()
+    uploaded_file = req = request.files.get("resume_file") or request.files.get("resume")
+
+    extracted_text = ""
+    resume_filename = f"{label}.pdf" if label else "resume.pdf"
+
+    if uploaded_file and uploaded_file.filename:
+        try:
+            extracted_text, resume_filename = extract_validated_temp_resume_text(
+                uploaded_file, temp_prefix="lib_"
+            )
+        except (ValueError, ScannedPDFError) as ve:
+            return jsonify({"success": False, "error": str(ve)}), 400
+        except Exception as e:
+            return jsonify({"success": False, "error": f"Failed to extract text from resume: {str(e)}"}), 400
+    elif pasted_text:
+        extracted_text = pasted_text
+        resume_filename = f"{label or 'Pasted'}_Resume.txt"
+    else:
+        return jsonify({"success": False, "error": "Please provide a resume file or paste text."}), 400
+
+    try:
+        new_resume = resume_library_service.create_resume(
+            student_id=student_id,
+            label=label,
+            role_focus=role_focus,
+            extracted_text=extracted_text,
+            resume_filename=resume_filename
+        )
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
+            return jsonify({"success": True, "resume": new_resume, "message": f"Resume '{label}' saved successfully."}), 201
+
+        flash(f"Resume '{label}' stored successfully in your library.", "success")
+        return redirect(url_for("analysis.my_resumes_view"))
+    except ResumeLimitExceededError as rle:
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
+            return jsonify({"success": False, "error": str(rle)}), 400
+        flash(str(rle), "warning")
+        return redirect(url_for("analysis.my_resumes_view"))
+    except ValueError as ve:
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.is_json:
+            return jsonify({"success": False, "error": str(ve)}), 400
+        flash(str(ve), "error")
+        return redirect(url_for("analysis.my_resumes_view"))
+    except Exception as e:
+        logger.error(f"Error creating stored resume: {e}")
+        return jsonify({"success": False, "error": "Failed to store resume."}), 500
+
+
+@analysis_bp.route("/api/resumes/<resume_id>", methods=["GET"])
+def api_get_resume(resume_id: str):
+    """Retrieves a single stored resume (#842)."""
+    student_id = flask_session.get("user_id") or flask_session.get("student_id")
+    if not student_id:
+        return jsonify({"success": False, "error": "Authentication required"}), 401
 
     result = generate_project_readme(description=description, project_title=project_title)
     if not result.get("success"):
@@ -6559,12 +6590,31 @@ def api_download_project_readme():
     """
     from utils.readme_generator_service import generate_project_readme
 
-    payload = request.get_json(silent=True) or request.form
-    markdown = payload.get("markdown", "")
-    if not markdown.strip():
-        result = generate_project_readme(
-            description=payload.get("description", ""),
-            project_title=payload.get("project_title", ""),
+    data = request.get_json(silent=True) or request.form
+    label = data.get("label")
+    role_focus = data.get("role_focus")
+    extracted_text = data.get("resume_text")
+    resume_filename = None
+
+    uploaded_file = request.files.get("resume_file") or request.files.get("resume")
+    if uploaded_file and uploaded_file.filename:
+        try:
+            extracted_text, resume_filename = extract_validated_temp_resume_text(
+                uploaded_file, temp_prefix="lib_upd_"
+            )
+        except (ValueError, ScannedPDFError) as ve:
+            return jsonify({"success": False, "error": str(ve)}), 400
+        except Exception as e:
+            return jsonify({"success": False, "error": f"Failed to extract text: {e}"}), 400
+
+    try:
+        updated = resume_library_service.update_resume(
+            resume_id=resume_id,
+            student_id=student_id,
+            label=label,
+            role_focus=role_focus,
+            extracted_text=extracted_text,
+            resume_filename=resume_filename
         )
         if not result.get("success"):
             return jsonify(result), 400
