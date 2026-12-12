@@ -4250,16 +4250,7 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-body *,
-  .app-body *::before,
-  .app-body *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+/* (Reduced-motion overrides consolidated at end of stylesheet for full cascade coverage) */
 
 /* Public landing page */
 .home-page {
@@ -5431,4 +5422,108 @@ body {
   #skillsTableWrapper {
     display: block !important;
   }
+}
+
+/* ==============================================================================
+   Reduced Motion Accessibility Support (#1495)
+   Applies globally across dashboard, interview, and standalone pages when the
+   OS/browser requests prefers-reduced-motion: reduce or when manual reduced
+   motion mode is active, without resetting positioning transforms.
+   ============================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  html,
+  body,
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+  }
+
+  .fade-in,
+  .walkthrough-card,
+  .chart-data-table-wrapper,
+  .chart-empty-state,
+  .progress-step.active .step-indicator,
+  .recording-dot,
+  .voice-waveform.active .wave-bar,
+  .avatar-circle.speaking,
+  #cameraEyeReticle,
+  .streak-flame-header,
+  .streak-flame-active,
+  .pulse-warning,
+  .progress-bar-animated {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  .circular-fill-ring,
+  .progress-bar,
+  .dashboard-detail-chevron {
+    transition: none !important;
+  }
+
+  .card:hover,
+  .glass-card:hover,
+  .kpi-tile:hover,
+  .feature-card:hover,
+  .upload-area:hover,
+  .upload-area.dragover-active,
+  .upload-area.dragover-active .upload-icon,
+  .btn:hover,
+  .btn-custom-primary:hover,
+  .btn-custom-outline:hover,
+  .dashboard-card:hover,
+  .home-step-card:hover,
+  .home-feature-card:hover {
+    transform: none !important;
+  }
+}
+
+:root[data-reduced-motion="true"],
+html.reduced-motion {
+  scroll-behavior: auto !important;
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after,
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+}
+
+:root[data-reduced-motion="true"] .fade-in,
+:root[data-reduced-motion="true"] .progress-step.active .step-indicator,
+:root[data-reduced-motion="true"] .recording-dot,
+:root[data-reduced-motion="true"] .voice-waveform.active .wave-bar,
+:root[data-reduced-motion="true"] .avatar-circle.speaking,
+:root[data-reduced-motion="true"] #cameraEyeReticle,
+:root[data-reduced-motion="true"] .streak-flame-header,
+:root[data-reduced-motion="true"] .streak-flame-active,
+:root[data-reduced-motion="true"] .pulse-warning,
+:root[data-reduced-motion="true"] .progress-bar-animated,
+html.reduced-motion .fade-in,
+html.reduced-motion .progress-step.active .step-indicator,
+html.reduced-motion .recording-dot,
+html.reduced-motion .voice-waveform.active .wave-bar,
+html.reduced-motion .avatar-circle.speaking,
+html.reduced-motion #cameraEyeReticle,
+html.reduced-motion .streak-flame-header,
+html.reduced-motion .streak-flame-active,
+html.reduced-motion .pulse-warning,
+html.reduced-motion .progress-bar-animated {
+  animation: none !important;
+  opacity: 1 !important;
 }
