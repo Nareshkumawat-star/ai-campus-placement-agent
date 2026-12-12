@@ -45,6 +45,14 @@ jobs:
         run: |
           pytest tests/test_accessibility.py -v
 
+      - name: Run Property-Based Resume Text Tests (Fixed Seed)
+        env:
+          FLASK_SECRET_KEY: ci-test-secret-key
+          RATE_LIMIT_ENABLED: "false"
+          PROPERTY_TEST_SEED: "20261212"
+        run: |
+          pytest tests/test_resume_text_properties.py --hypothesis-seed=20261212 -v
+
       - name: Run Full Test Suite
         env:
           FLASK_SECRET_KEY: ci-test-secret-key

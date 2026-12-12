@@ -10,6 +10,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Development Setup](#development-setup)
 - [Contributing Guidelines](#contributing-guidelines)
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
+- [Property-Based Testing](docs/PROPERTY_BASED_TESTING.md)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Reporting Issues](#reporting-issues)
