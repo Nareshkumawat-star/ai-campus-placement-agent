@@ -67,9 +67,9 @@ class ResumeExtractionError(Exception):
 
 
 def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
-    if not file_bytes.startswith(b"%PDF-"):
+    if not file_bytes.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(PDF_MAGIC_BYTES):
         raise ResumeExtractionError(
-            "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf)."
+            "The uploaded file is not a valid PDF document (missing %PDF- header). Please upload a genuine PDF resume (.pdf)."
         )
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
@@ -93,7 +93,7 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
             pages_text.append(page_txt)
 
     extracted = "\n".join(pages_text).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "The uploaded PDF appears to be scanned or image-based with no readable text. "
@@ -124,7 +124,7 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
                 paragraphs.append("".join(runs))
 
     extracted = "\n".join(paragraphs).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "Could not extract sufficient text from DOCX document: No extractable text found. "
@@ -148,10 +148,10 @@ def extract_resume_input(
         if not file_bytes:
             raise ResumeExtractionError("The uploaded file is empty. Please upload a valid resume.")
 
-        max_bytes = int(getattr(Config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
+        max_bytes = int(getattr(config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
         if len(file_bytes) > max_bytes:
             raise ResumeExtractionError(
-                f"The uploaded file exceeds the maximum allowed size of {getattr(Config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
+                f"The uploaded file exceeds the maximum allowed size of {getattr(config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
             )
 
         if filename.endswith(".pdf"):
@@ -173,8 +173,7 @@ def extract_resume_input(
     )
 def validate_pdf_content(file_input: Union[str, bytes, io.BytesIO, Any]) -> Tuple[bool, str]:
     """
-    Verifies that the provided input is genuine PDF content by inspecting the magic byte signature.
-    Per PDF specifications, the '%PDF-' header must appear within the first 1024 bytes.
+    Verifies that the provided input is genuine PDF content by inspecting the '%PDF-' header signature.
     Returns (is_valid, error_message).
     """
     header = b""
@@ -183,19 +182,23 @@ def validate_pdf_content(file_input: Union[str, bytes, io.BytesIO, Any]) -> Tupl
             if not os.path.exists(file_input):
                 return False, f"Resume file was not found at path: {file_input}"
             with open(file_input, "rb") as f:
-                header = f.read(1024)
+                header = f.read(64)
         elif isinstance(file_input, (bytes, bytearray)):
-            header = bytes(file_input[:1024])
+            header = bytes(file_input[:64])
         elif hasattr(file_input, "read") and hasattr(file_input, "seek"):
-            pos = file_input.tell()
-            header = file_input.read(1024)
+            pos = file_input.tell() if hasattr(file_input, "tell") else 0
+            file_input.seek(0)
+            header = file_input.read(64)
             file_input.seek(pos)
         else:
             return False, "Unsupported file input type for PDF content verification."
 
-        if PDF_MAGIC_BYTES in header:
+        if header.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(PDF_MAGIC_BYTES):
             return True, ""
-        return False, "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf)."
+        return (
+            False,
+            "The uploaded file is not a valid PDF document (missing %PDF- header). Please upload a genuine PDF resume (.pdf).",
+        )
     except Exception as exc:
         logger.error(f"Error checking PDF magic bytes: {exc}")
         return False, f"Failed to verify PDF document signature: {str(exc)}"
@@ -284,7 +287,9 @@ def validate_resume_file(
 
     Returns (is_valid, error_message).
     """
-    name_to_check = filename or (file_input if isinstance(file_input, str) else "")
+    name_to_check = filename or (
+        file_input if isinstance(file_input, str) else getattr(file_input, "filename", "")
+    )
     if name_to_check:
         ext = os.path.splitext(name_to_check)[1].lower()
         if ext not in ALLOWED_RESUME_EXTENSIONS:

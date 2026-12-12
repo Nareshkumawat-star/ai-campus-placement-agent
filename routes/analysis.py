@@ -111,6 +111,7 @@ from utils.pdf_reader import (
     check_pdf_format_compatibility,
     check_resume_format_compatibility,
     get_or_compute_format_compatibility,
+    validate_pdf_content,
 )
 from utils.gemini import (
     AIAnalysisError,
@@ -132,6 +133,7 @@ from .common import (
     _require_authenticated_student,
     _saved_job_description_fields,
     coordinator_agent,
+    extract_validated_temp_resume_text,
     get_analysis,
     get_available_companies,
     get_resume_review_cache,
@@ -3002,6 +3004,13 @@ def api_evaluate_resume_format_compatibility():
             raw_bytes = uploaded_file.read()
             ext = os.path.splitext(uploaded_file.filename)[1].lower()
             if ext == ".pdf":
+                is_valid_pdf, pdf_err = validate_pdf_content(raw_bytes)
+                if not is_valid_pdf:
+                    return jsonify({
+                        "status": "error",
+                        "success": False,
+                        "error": pdf_err,
+                    }), 400
                 format_compat = check_pdf_format_compatibility(raw_bytes)
             else:
                 format_compat = check_resume_format_compatibility(raw_bytes, "")
@@ -4129,24 +4138,10 @@ def compare_resumes_view():
         name_v2 = "Resume Version 2"
 
         if file_v1 and file_v1.filename:
-            name_v1 = secure_filename(file_v1.filename)
-            path_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_v1_{name_v1}")
-            file_v1.save(path_v1)
-            try:
-                text_v1 = extract_text_from_file(path_v1)
-            finally:
-                if os.path.exists(path_v1):
-                    os.remove(path_v1)
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_v1_")
 
         if file_v2 and file_v2.filename:
-            name_v2 = secure_filename(file_v2.filename)
-            path_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_v2_{name_v2}")
-            file_v2.save(path_v2)
-            try:
-                text_v2 = extract_text_from_file(path_v2)
-            finally:
-                if os.path.exists(path_v2):
-                    os.remove(path_v2)
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_v2_")
 
         if not text_v1 or not text_v2:
             err_msg = "Please provide content for both resume versions to compare."
@@ -4225,32 +4220,18 @@ def session_resume_compare_view():
         name_v1 = "Version 1"
         name_v2 = "Version 2"
 
-        # If file_v1 provided, extract text and clean up
+        # If file_v1 provided, validate before saving, extract text, and clean up
         if file_v1 and file_v1.filename:
-            name_v1 = secure_filename(file_v1.filename)
-            temp_path_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_sess_v1_{name_v1}")
-            file_v1.save(temp_path_v1)
-            try:
-                text_v1 = extract_text_from_file(temp_path_v1)
-            finally:
-                if os.path.exists(temp_path_v1):
-                    os.remove(temp_path_v1)
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_sess_v1_")
 
         # If text_v1 not provided, fallback to active session resume
         if not text_v1 and flask_session.get("active_resume_text"):
             text_v1 = flask_session["active_resume_text"]
             name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
-        # If file_v2 provided, extract text and clean up
+        # If file_v2 provided, validate before saving, extract text, and clean up
         if file_v2 and file_v2.filename:
-            name_v2 = secure_filename(file_v2.filename)
-            temp_path_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_sess_v2_{name_v2}")
-            file_v2.save(temp_path_v2)
-            try:
-                text_v2 = extract_text_from_file(temp_path_v2)
-            finally:
-                if os.path.exists(temp_path_v2):
-                    os.remove(temp_path_v2)
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_sess_v2_")
 
         if not text_v1:
             err_msg = "Please provide Version 1 (Baseline) content or upload a baseline resume."
@@ -4340,29 +4321,18 @@ def api_session_resume_compare():
     target_role = payload.get("target_role") or request.form.get("target_role") or flask_session.get("active_target_role", "Software Engineer")
     job_description = payload.get("job_description") or request.form.get("job_description")
 
-    if file_v1 and file_v1.filename:
-        name_v1 = secure_filename(file_v1.filename)
-        temp_v1 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v1_{name_v1}")
-        file_v1.save(temp_v1)
-        try:
-            text_v1 = extract_text_from_file(temp_v1)
-        finally:
-            if os.path.exists(temp_v1):
-                os.remove(temp_v1)
+    try:
+        if file_v1 and file_v1.filename:
+            text_v1, name_v1 = extract_validated_temp_resume_text(file_v1, temp_prefix="temp_api_v1_")
 
-    if not text_v1 and flask_session.get("active_resume_text"):
-        text_v1 = flask_session["active_resume_text"]
-        name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
+        if not text_v1 and flask_session.get("active_resume_text"):
+            text_v1 = flask_session["active_resume_text"]
+            name_v1 = flask_session.get("active_resume_filename", "Session Baseline Resume")
 
-    if file_v2 and file_v2.filename:
-        name_v2 = secure_filename(file_v2.filename)
-        temp_v2 = os.path.join(config.UPLOAD_FOLDER, f"temp_api_v2_{name_v2}")
-        file_v2.save(temp_v2)
-        try:
-            text_v2 = extract_text_from_file(temp_v2)
-        finally:
-            if os.path.exists(temp_v2):
-                os.remove(temp_v2)
+        if file_v2 and file_v2.filename:
+            text_v2, name_v2 = extract_validated_temp_resume_text(file_v2, temp_prefix="temp_api_v2_")
+    except (ValueError, ScannedPDFError) as ve:
+        return jsonify({"status": "error", "success": False, "error": str(ve)}), 400
 
     if not text_v1 or not text_v2:
         return jsonify({
@@ -5941,28 +5911,14 @@ def api_create_resume():
     resume_filename = f"{label}.pdf" if label else "resume.pdf"
 
     if uploaded_file and uploaded_file.filename:
-        filename_lower = uploaded_file.filename.lower()
-        ext = os.path.splitext(uploaded_file.filename)[1].lower()
-        if ext not in (".pdf", ".docx"):
-            return jsonify({"success": False, "error": "Only PDF (.pdf) and Word (.docx) files are supported."}), 400
-
-        resume_filename = secure_filename(uploaded_file.filename)
-        temp_uuid = str(uuid.uuid4())
-        safe_path = os.path.join(config.UPLOAD_FOLDER, f"{temp_uuid}_{resume_filename}")
-        os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
-        uploaded_file.save(safe_path)
-
         try:
-            from utils.pdf_reader import extract_text_from_file
-            extracted_text = extract_text_from_file(safe_path)
+            extracted_text, resume_filename = extract_validated_temp_resume_text(
+                uploaded_file, temp_prefix="lib_"
+            )
+        except (ValueError, ScannedPDFError) as ve:
+            return jsonify({"success": False, "error": str(ve)}), 400
         except Exception as e:
             return jsonify({"success": False, "error": f"Failed to extract text from resume: {str(e)}"}), 400
-        finally:
-            if os.path.exists(safe_path):
-                try:
-                    os.remove(safe_path)
-                except Exception:
-                    pass
     elif pasted_text:
         extracted_text = pasted_text
         resume_filename = f"{label or 'Pasted'}_Resume.txt"
@@ -6037,25 +5993,14 @@ def api_update_resume(resume_id: str):
 
     uploaded_file = request.files.get("resume_file") or request.files.get("resume")
     if uploaded_file and uploaded_file.filename:
-        ext = os.path.splitext(uploaded_file.filename)[1].lower()
-        if ext not in (".pdf", ".docx"):
-            return jsonify({"success": False, "error": "Only PDF and Word documents are supported."}), 400
-        resume_filename = secure_filename(uploaded_file.filename)
-        temp_uuid = str(uuid.uuid4())
-        safe_path = os.path.join(config.UPLOAD_FOLDER, f"{temp_uuid}_{resume_filename}")
-        os.makedirs(config.UPLOAD_FOLDER, exist_ok=True)
-        uploaded_file.save(safe_path)
         try:
-            from utils.pdf_reader import extract_text_from_file
-            extracted_text = extract_text_from_file(safe_path)
+            extracted_text, resume_filename = extract_validated_temp_resume_text(
+                uploaded_file, temp_prefix="lib_upd_"
+            )
+        except (ValueError, ScannedPDFError) as ve:
+            return jsonify({"success": False, "error": str(ve)}), 400
         except Exception as e:
             return jsonify({"success": False, "error": f"Failed to extract text: {e}"}), 400
-        finally:
-            if os.path.exists(safe_path):
-                try:
-                    os.remove(safe_path)
-                except Exception:
-                    pass
 
     try:
         updated = resume_library_service.update_resume(
