@@ -1970,6 +1970,21 @@ def dashboard(analysis_id: str) -> str:
             "total_keywords": 0,
         }
 
+    try:
+        from utils.chat_summary_service import build_chat_summary
+        chat_summary = build_chat_summary(analysis_record)
+    except Exception as cs_err:
+        logger.warning(f"Error building chat summary: {cs_err}")
+        chat_summary = {
+            "summary_text": "",
+            "ats_score": 0,
+            "company_name": analysis_record.get("company_name", "Target Role"),
+            "strengths": [],
+            "top_fixes": [],
+            "includes_name": False,
+            "excludes_contact_and_resume": True,
+        }
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
@@ -2218,7 +2233,8 @@ def dashboard(analysis_id: str) -> str:
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        chat_summary=chat_summary,
     )
 
     return jsonify({
@@ -6261,6 +6277,21 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/chat-summary", methods=["POST"])
+def api_build_chat_summary(analysis_id: str):
+    """Build a privacy-safe messaging-app summary for the given analysis."""
+    from utils.chat_summary_service import build_chat_summary
+
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record:
+        return jsonify({"success": False, "error": "Analysis not found."}), 404
+    payload = request.get_json(silent=True) or {}
+    include_name = bool(payload.get("include_name", False))
+    student_name = (payload.get("student_name") or "").strip() if include_name else ""
+    summary = build_chat_summary(analysis_record, student_name=student_name)
+    return jsonify({"success": True, "summary": summary}), 200
 
 
 

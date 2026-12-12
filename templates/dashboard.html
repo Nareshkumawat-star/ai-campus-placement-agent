@@ -1137,6 +1137,10 @@
             data-bs-target="#customizeReportModal" id="btnOpenCustomizeReportSummary">
             <i class="fa-solid fa-sliders me-1"></i> Customize Report
           </button>
+          <button type="button" class="btn btn-sm btn-success rounded-pill px-3" data-bs-toggle="modal"
+            data-bs-target="#chatSummaryModal" id="btnOpenChatSummaryModal">
+            <i class="fa-regular fa-copy me-1"></i> Copy for Chat
+          </button>
         </div>
       </div>
 
@@ -8879,6 +8883,104 @@
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
+<!-- Shareable Chat Summary Modal -->
+<div class="modal fade" id="chatSummaryModal" tabindex="-1" aria-labelledby="chatSummaryModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold" id="chatSummaryModalLabel">
+          <i class="fa-regular fa-comment-dots text-success me-2"></i> Copy Short Summary for Chat
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info py-2 px-3 small rounded-3 mb-3">
+          <i class="fa-solid fa-shield-halved me-1"></i>
+          Resume text and contact details are excluded by default.
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="chatSummaryIncludeName">
+          <label class="form-check-label small fw-semibold" for="chatSummaryIncludeName">
+            Include my name in the summary
+          </label>
+        </div>
+        <div id="chatSummaryNameField" class="mb-3 d-none">
+          <label for="chatSummaryStudentName" class="form-label small fw-semibold">Your Name</label>
+          <input type="text" class="form-control form-control-sm rounded-pill" id="chatSummaryStudentName" maxlength="80" placeholder="e.g. Ananya Rao">
+        </div>
+        <label for="chatSummaryPreview" class="form-label small fw-semibold">Messaging App Preview</label>
+        <textarea id="chatSummaryPreview" class="form-control font-monospace small rounded-3 mb-2" rows="9" readonly>{{ chat_summary.summary_text if chat_summary is defined else '' }}</textarea>
+        <div id="chatSummaryCopiedConfirm" class="alert alert-success py-2 px-3 small rounded-3 d-none mb-0" role="status" aria-live="polite">
+          <i class="fa-solid fa-circle-check me-1"></i> Summary copied to clipboard! Ready to paste in any chat.
+        </div>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-success rounded-pill px-4" id="btnCopyChatSummary">
+          <i class="fa-regular fa-copy me-1"></i> Copy Summary
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const includeCb = document.getElementById("chatSummaryIncludeName");
+    const nameField = document.getElementById("chatSummaryNameField");
+    const nameInput = document.getElementById("chatSummaryStudentName");
+    const preview = document.getElementById("chatSummaryPreview");
+    const copyBtn = document.getElementById("btnCopyChatSummary");
+    const confirmEl = document.getElementById("chatSummaryCopiedConfirm");
+    if (!preview || !copyBtn) return;
+
+    const baseSummary = preview.value;
+
+    function updatePreviewWithOptionalName() {
+      if (!includeCb || !includeCb.checked) {
+        preview.value = baseSummary;
+        return;
+      }
+      const cleanName = (nameInput?.value || "").trim();
+      if (!cleanName) {
+        preview.value = baseSummary;
+        return;
+      }
+      const lines = baseSummary.split("\n");
+      if (lines.length > 0) {
+        lines.splice(1, 0, `Student: ${cleanName}`);
+      }
+      preview.value = lines.join("\n");
+    }
+
+    if (includeCb) {
+      includeCb.addEventListener("change", () => {
+        if (nameField) nameField.classList.toggle("d-none", !includeCb.checked);
+        updatePreviewWithOptionalName();
+      });
+    }
+    if (nameInput) {
+      nameInput.addEventListener("input", updatePreviewWithOptionalName);
+    }
+
+    copyBtn.addEventListener("click", async () => {
+      const textToCopy = preview.value;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(textToCopy);
+        } else {
+          preview.select();
+          document.execCommand("copy");
+        }
+        if (confirmEl) confirmEl.classList.remove("d-none");
+      } catch {
+        preview.select();
+        document.execCommand("copy");
+        if (confirmEl) confirmEl.classList.remove("d-none");
+      }
+    });
+  })();
+</script>
 </body>
 
 </html>
