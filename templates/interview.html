@@ -11,6 +11,21 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
   <!-- Custom CSS -->
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <!-- Early Reduced Motion Resolution -->
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem("placement_motion_pref") || "system";
+        var sys = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var isRed = pref === "reduce" || (pref === "system" && sys);
+        document.documentElement.setAttribute("data-motion-pref", pref);
+        document.documentElement.setAttribute("data-reduced-motion", isRed ? "true" : "false");
+        if (isRed) {
+          document.documentElement.classList.add("reduced-motion");
+        }
+      } catch (e) { }
+    })();
+  </script>
   {% include "_brand_head.html" %}
 </head>
 <body>
@@ -82,6 +97,9 @@
         <a href="/interview/bookmarks" target="_blank" rel="noopener noreferrer" class="btn btn-outline-warning btn-sm rounded-pill px-2 px-sm-3" title="Saved Interview Question Bookmarks">
           <i class="fa-solid fa-bookmark me-1"></i> <span class="d-none d-sm-inline">Saved</span> Qs
         </a>
+        <a href="/video-readiness" target="_blank" rel="noopener noreferrer" class="btn btn-outline-info btn-sm rounded-pill px-2 px-sm-3" title="Check camera, microphone, lighting, and internet connection">
+          <i class="fa-solid fa-video me-1"></i> <span class="d-none d-sm-inline">Tech</span> Check
+        </a>
         <button class="btn btn-outline-secondary btn-sm rounded-circle p-2 theme-toggle-btn" title="Toggle theme" aria-label="Toggle dark/light theme">
           <i class="fa-solid fa-moon"></i>
         </button>
@@ -122,9 +140,9 @@
       <div class="col-lg-8">
         <div class="card glass-card p-4 border-0">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h4 class="fw-bold mb-0">
+            <h1 class="h4 fw-bold mb-0">
               <i class="fa-solid fa-comments text-primary me-2"></i> Mock Interview Simulator
-            </h4>
+            </h1>
             <div class="d-flex align-items-center gap-2 flex-wrap">
               <div class="form-check form-switch mb-0 bg-light border rounded-pill px-3 py-1 d-flex align-items-center gap-2" title="Automatically read questions aloud using AI Voice Synthesis">
                 <input class="form-check-input ms-0 mt-0" type="checkbox" id="toggleAutoTTS" checked>
@@ -147,9 +165,9 @@
                   <i class="fa-solid fa-sliders me-1 text-primary"></i> <span id="timedConfigLabel">2m Tech / 3m Behav</span>
                 </button>
                 <div class="dropdown-menu dropdown-menu-end p-3 shadow rounded-4 border-0" style="min-width: 290px;" aria-labelledby="btnTimedConfig">
-                  <h6 class="dropdown-header px-0 text-dark fw-bold mb-2">
+                  <div class="h6 dropdown-header px-0 text-dark fw-bold mb-2">
                     <i class="fa-solid fa-stopwatch text-danger me-1"></i> Question Time Limits
-                  </h6>
+                  </div>
                   <p class="small text-muted mb-3">Configure countdown limits per round. Answers auto-submit when the countdown reaches zero.</p>
                   <div class="mb-2">
                     <label for="selectTechTimeLimit" class="form-label small fw-semibold text-secondary mb-1">Technical Questions:</label>
@@ -194,6 +212,20 @@
           </div>
 
           <!-- Interview Round and Difficulty Selection Pills (#266) -->
+          {% if filters_restored %}
+          <div class="alert alert-info py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="status" id="restoredFiltersNotice">
+            <span>
+              <i class="fa-solid fa-filter me-1"></i>
+              Restored your previous session filters: <strong>Round: {{ active_round }}</strong>, <strong>Difficulty: {{ selected_difficulty }}</strong>.
+            </span>
+            <a href="/interview/{{ analysis_id }}?reset_filters=1" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2">Reset Filters</a>
+          </div>
+          {% elif filters_reset %}
+          <div class="alert alert-secondary py-2 px-3 small mb-3" role="status" id="resetFiltersNotice">
+            <i class="fa-solid fa-rotate-left me-1"></i>
+            Interview filters were reset to default (<strong>All</strong> rounds, <strong>Intermediate</strong> difficulty).
+          </div>
+          {% endif %}
           <div class="d-flex flex-column gap-2 mb-4">
             <!-- Speech & Delivery Metrics Widget (#609) -->
             <div id="speechDeliveryMetricsCard" class="card shadow-sm border-0 mb-3 bg-light d-none">
@@ -234,6 +266,15 @@
                 <i class="fa-solid fa-people-arrows me-1"></i> Behavioral Round (5 Qs)
               </a>
             </nav>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
 
             <p class="small mb-0">
               <a href="{{ url_for('interview.academic_questions_guide') }}">How to answer questions about a gap year, backlogs, or CGPA</a>
@@ -257,6 +298,24 @@
                 </span>
               </span>
             </nav>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
 
             <!-- Interviewer Persona / Style Selector (#686) -->
             {% if available_styles %}
@@ -275,13 +334,23 @@
               </span>
               {% endif %}
             </nav>
+            <div class="small text-muted px-2 mt-1" id="difficultyDescriptionNote">
+              {% if selected_difficulty == 'Beginner' %}
+                <strong>Beginner:</strong> Focuses on core definitions, foundational problem-solving, and clear structure.
+              {% elif selected_difficulty == 'Advanced' %}
+                <strong>Advanced:</strong> Emphasizes scalability, system design trade-offs, edge cases, and optimization.
+              {% else %}
+                <strong>Intermediate:</strong> Standard campus placement depth covering practical implementation and reasoning.
+              {% endif %}
+            </div>
             {% endif %}
           </div>
           
+          <!-- Screen Reader Dynamic Live Announcer (kept outside chat log so it is not nested) -->
+          <div id="interviewLiveAnnouncer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
           <!-- Chat area -->
-          <div class="chat-window d-flex flex-column" id="chatContainer" role="log" aria-live="polite" aria-relevant="additions text">
-            <!-- Screen Reader Dynamic Live Announcer -->
-            <div id="interviewLiveAnnouncer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="chat-window d-flex flex-column" id="chatContainer" role="log" aria-label="Interview conversation">
             <!-- Welcoming message -->
             <div class="chat-bubble chat-bubble-agent" role="article">
               <div class="d-flex justify-content-between align-items-start mb-1">
@@ -324,6 +393,15 @@
                     <span class="badge bg-secondary-subtle text-dark border border-secondary-subtle rounded-pill px-3 py-1">
                       <i class="fa-regular fa-clock text-primary me-1"></i> {{ (ans.time_display or ans.evaluation.time_display)|capitalize }}
                     </span>
+                  {% elif ans.elapsed_seconds is defined and ans.elapsed_seconds is not none %}
+                    <span class="badge bg-secondary-subtle text-dark border border-secondary-subtle rounded-pill px-3 py-1">
+                      <i class="fa-regular fa-clock text-primary me-1"></i> {{ ans.elapsed_seconds }}s
+                    </span>
+                  {% endif %}
+                  {% if ans.word_count is defined and ans.word_count is not none %}
+                    <span class="badge bg-light text-secondary border rounded-pill px-2 py-1">
+                      {{ ans.word_count }} word{{ 's' if ans.word_count != 1 else '' }}
+                    </span>
                   {% endif %}
                 </div>
                 <div class="mb-2 lh-base"><b>Feedback:</b> {{ ans.evaluation.feedback }}</div>
@@ -363,13 +441,20 @@
                         {% endif %}
                       {% endfor %}
                     </div>
+                    {% if ans.evaluation.star_analysis.missing_suggestions %}
+                      <ul class="small text-muted mb-1 ps-3 star-missing-suggestions">
+                        {% for comp_name, comp_sug in ans.evaluation.star_analysis.missing_suggestions.items() %}
+                          <li><strong>{{ comp_name }}:</strong> {{ comp_sug }}</li>
+                        {% endfor %}
+                      </ul>
+                    {% endif %}
                     {% if ans.evaluation.star_analysis.tip %}
                       <div class="small text-muted mt-1 star-improvement-tip">
                         <i class="fa-solid fa-lightbulb text-warning me-1"></i> <b>Improvement Tip:</b> {{ ans.evaluation.star_analysis.tip }}
                       </div>
                     {% endif %}
                   </div>
-                {% elif ans.evaluation.star_method_analysis and ans.evaluation.star_method_analysis.feedback %}
+                {% elif ans.evaluation.star_method_analysis and ans.evaluation.star_method_analysis.applicable is not sameas false and ans.evaluation.star_method_analysis.feedback %}
                   <div class="small mb-2 text-secondary d-flex justify-content-between align-items-center gap-2">
                     <div>
                       <i class="fa-solid fa-sitemap text-primary me-1"></i> <b>STAR Framework:</b> {{ ans.evaluation.star_method_analysis.feedback }}
@@ -513,12 +598,29 @@
                   </div>
                 {% endif %}
 
+                {% if ans.feedback_explanation %}
+                <div class="card border-primary-subtle bg-light p-3 my-2 small" id="feedbackExplanation-{{ ans.question_index }}">
+                  <div class="fw-semibold text-dark mb-1">
+                    <i class="fa-solid fa-magnifying-glass-chart text-primary me-1" aria-hidden="true"></i>
+                    Why you received this feedback
+                  </div>
+                  <div class="text-muted fst-italic mb-2 border-start border-3 border-primary ps-2">
+                    &ldquo;{{ ans.feedback_explanation.excerpt }}&rdquo;
+                  </div>
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>Clarity:</strong> {{ ans.feedback_explanation.clarity_note }}</li>
+                    <li><strong>Completeness:</strong> {{ ans.feedback_explanation.completeness_note }}</li>
+                    <li><strong>Example Support:</strong> {{ ans.feedback_explanation.example_note }}</li>
+                  </ul>
+                </div>
+                {% endif %}
+
                 {% set retries_used = ans.retry_count|default(0) %}
                 {% set retries_left = 2 - retries_used %}
                 {% if not interview.completed and retries_left > 0 %}
                   <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 retry-action-bar">
                     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-try-again" data-question-index="{{ ans.question_index }}" data-retries-left="{{ retries_left }}">
-                      <i class="fa-solid fa-rotate-left me-1"></i> Try Again ({{ retries_left }} {{ 'retry' if retries_left == 1 else 'retries' }} left)
+                      <i class="fa-solid fa-rotate-left me-1"></i> Try this question again ({{ retries_left }} {{ 'retry' if retries_left == 1 else 'retries' }} left)
                     </button>
                     <span class="small text-muted">Incorporate the feedback above and refine your response.</span>
                   </div>
@@ -529,6 +631,36 @@
                     </span>
                   </div>
                 {% endif %}
+
+                <!-- Optional Example Answer (only available after student has answered or skipped) -->
+                <div class="mt-3 pt-2 border-top">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary rounded-pill px-3 btn-show-example-answer"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#exampleAnswerCard-{{ ans.question_index }}"
+                    aria-expanded="false"
+                    aria-controls="exampleAnswerCard-{{ ans.question_index }}">
+                    <i class="fa-regular fa-lightbulb me-1"></i> Show example answer
+                  </button>
+                  <div class="collapse mt-2" id="exampleAnswerCard-{{ ans.question_index }}">
+                    <div class="card border-info-subtle bg-light p-3 small">
+                      <div class="fw-semibold text-dark mb-1">
+                        <i class="fa-solid fa-compass text-info me-1" aria-hidden="true"></i>
+                        Example Answer <span class="badge bg-info-subtle text-info-emphasis ms-1">Guidance Only — Not the Only Correct Answer</span>
+                      </div>
+                      <p class="mb-0 text-secondary">
+                        {% if ans.model_answer or ans.sample_answer or ans.ideal_answer %}
+                          {{ ans.model_answer or ans.sample_answer or ans.ideal_answer }}
+                        {% elif (ans.type or '')|lower == 'behavioral' %}
+                          <strong>Guidance (STAR):</strong> Briefly set the <em>Situation</em> and your specific <em>Task</em>, explain the concrete <em>Actions</em> you took, and close with a measurable <em>Result</em>. Multiple valid stories can answer this well.
+                        {% else %}
+                          <strong>Guidance:</strong> Clarify constraints and edge cases first, outline a clear baseline approach, optimize time/space complexity, and walk through a concrete example to verify correctness.
+                        {% endif %}
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
             {% endfor %}
 
@@ -552,6 +684,10 @@
                 <div id="currentQuestionText" class="fw-semibold text-dark fs-6 lh-base">{{ current_q.question }}</div>
               </div>
             {% else %}
+              <div class="alert alert-secondary border rounded-3 mb-3 small" id="completedSessionBanner" role="status">
+                <i class="fa-solid fa-lock me-1"></i>
+                <strong>Session Completed:</strong> This interview session has finished and is saved to your history. Completed sessions cannot be resumed.
+              </div>
               <div class="chat-bubble chat-bubble-agent">
                 <div class="d-flex align-items-center gap-2 mb-2">
                   <i class="fa-solid fa-circle-check text-success fs-5"></i>
@@ -564,7 +700,7 @@
                   <div class="col-sm-4">
                     <div class="card border-0 bg-primary-subtle p-3 rounded-3 text-center shadow-sm">
                       <span class="small fw-semibold text-primary text-uppercase">Avg Technical Score</span>
-                      <h3 class="fw-bold text-primary mb-0 mt-1" id="scorecardTechScore">--</h3>
+                      <div class="h3 fw-bold text-primary mb-0 mt-1" id="scorecardTechScore">--</div>
                       <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar bg-primary" id="progressBarTech" role="progressbar" style="width: 0%"></div>
                       </div>
@@ -573,7 +709,7 @@
                   <div class="col-sm-4">
                     <div class="card border-0 bg-success-subtle p-3 rounded-3 text-center shadow-sm">
                       <span class="small fw-semibold text-success text-uppercase">Avg Communication</span>
-                      <h3 class="fw-bold text-success mb-0 mt-1" id="scorecardCommScore">--</h3>
+                      <div class="h3 fw-bold text-success mb-0 mt-1" id="scorecardCommScore">--</div>
                       <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar bg-success" id="progressBarComm" role="progressbar" style="width: 0%"></div>
                       </div>
@@ -582,7 +718,7 @@
                   <div class="col-sm-4">
                     <div class="card border-0 bg-info-subtle p-3 rounded-3 text-center shadow-sm">
                       <span class="small fw-semibold text-info text-uppercase">Verbal Clarity</span>
-                      <h3 class="fw-bold text-info mb-0 mt-1" id="scorecardClarityScore">--</h3>
+                      <div class="h3 fw-bold text-info mb-0 mt-1" id="scorecardClarityScore">--</div>
                       <div class="progress mt-2" style="height: 6px;">
                         <div class="progress-bar bg-info" id="progressBarClarity" role="progressbar" style="width: 0%"></div>
                       </div>
@@ -593,7 +729,7 @@
                 <!-- Strengths & Weak Areas Summary (#496) -->
                 {% if session_summary and (session_summary.strengths or session_summary.weak_areas) %}
                   <div class="card border rounded-3 p-3 mb-3 bg-white shadow-xs" id="inlineStrengthsWeaknessesCard">
-                    <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-award text-primary me-2"></i>Performance Summary: Strengths &amp; Targeted Focus Areas</h6>
+                    <h2 class="h6 fw-bold text-dark mb-2"><i class="fa-solid fa-award text-primary me-2"></i>Performance Summary: Strengths &amp; Targeted Focus Areas</h2>
                     <div class="row g-3">
                       <div class="col-md-6">
                         <span class="small fw-bold text-success d-block mb-1"><i class="fa-solid fa-circle-check me-1"></i>Key Strengths:</span>
@@ -657,7 +793,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Eye-Contact Focus</small>
-                      <h5 class="fw-bold mb-0 text-success" id="telemetryEyeScore">--%</h5>
+                      <div class="h5 fw-bold mb-0 text-success" id="telemetryEyeScore">--%</div>
                       <small class="text-secondary" id="telemetryEyeStatus">Looking Centered</small>
                     </div>
                   </div>
@@ -665,7 +801,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Composure / Stability</small>
-                      <h5 class="fw-bold mb-0 text-primary" id="telemetryComposureScore">--%</h5>
+                      <div class="h5 fw-bold mb-0 text-primary" id="telemetryComposureScore">--%</div>
                       <small class="text-secondary" id="telemetryComposureStatus">Calm &amp; Steady</small>
                     </div>
                   </div>
@@ -673,7 +809,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Speaking Cadence</small>
-                      <h5 class="fw-bold mb-0 text-info" id="telemetryCadenceWpm">-- WPM</h5>
+                      <div class="h5 fw-bold mb-0 text-info" id="telemetryCadenceWpm">-- WPM</div>
                       <small class="text-secondary" id="telemetryCadenceStatus">Natural Pacing</small>
                     </div>
                   </div>
@@ -681,7 +817,7 @@
                   <div class="col-6">
                     <div class="bg-white p-2 rounded-3 border text-center shadow-xs">
                       <small class="text-muted d-block mb-1">Verbal Fillers</small>
-                      <h5 class="fw-bold mb-0 text-warning" id="telemetryFillerCount">0</h5>
+                      <div class="h5 fw-bold mb-0 text-warning" id="telemetryFillerCount">0</div>
                       <small class="text-secondary" id="telemetryFillerList">Clean speech</small>
                     </div>
                   </div>
@@ -844,9 +980,9 @@
             <!-- Outline Builder View Container (#608) -->
             <div id="outlineModeContainer" class="card border rounded-3 p-3 bg-light-subtle mb-3 d-none">
               <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
-                <h6 class="fw-bold mb-0 text-dark small">
+                <h2 class="h6 fw-bold mb-0 text-dark small">
                   <i class="fa-solid fa-table-list text-primary me-1"></i> Structured Answer Outline
-                </h6>
+                </h2>
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" id="outlineScoreBadge">
                   Structure Score: 0/100
                 </span>
@@ -856,19 +992,19 @@
               </p>
               <div class="row g-2 mb-2">
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">1. Introduction / Situation</label>
+                  <label for="outlineIntro" class="form-label small fw-semibold text-secondary mb-1">1. Introduction / Situation</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineIntro" placeholder="Context, situation, or high-level concept...">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">2. Main Point / Task</label>
+                  <label for="outlineMain" class="form-label small fw-semibold text-secondary mb-1">2. Main Point / Task</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineMain" placeholder="Core approach, responsibility, or mechanism...">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">3. Example / Execution</label>
+                  <label for="outlineExample" class="form-label small fw-semibold text-secondary mb-1">3. Example / Execution</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineExample" placeholder="Hands-on action taken, practical implementation...">
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label small fw-semibold text-secondary mb-1">4. Conclusion / Outcome</label>
+                  <label for="outlineConclusion" class="form-label small fw-semibold text-secondary mb-1">4. Conclusion / Outcome</label>
                   <input type="text" class="form-control form-control-sm outline-field" id="outlineConclusion" placeholder="Impact, result, trade-offs, or lesson learned...">
                 </div>
               </div>
@@ -903,9 +1039,32 @@
                 <button class="btn btn-custom-primary px-4 rounded-end-3" type="submit" id="btnSubmitAnswer" aria-label="Submit interview answer">Submit Answer</button>
               </div>
               {% set interview_quota = rate_limit_status('interview_eval') %}
+              <div class="collapse mt-2" id="approachGuidancePanel">
+                <div class="card border-info-subtle bg-light p-3 small">
+                  <div class="fw-semibold text-dark mb-1">
+                    <i class="fa-solid fa-compass text-info me-1" aria-hidden="true"></i>
+                    How to Approach This Question <span class="badge bg-info-subtle text-info-emphasis ms-1">Learning Guidance — Not Graded</span>
+                  </div>
+                  {% if (active_q_type or '')|lower == 'behavioral' %}
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>Situation:</strong> Briefly set the context (project, team, or deadline).</li>
+                    <li><strong>Task:</strong> State your specific responsibility or challenge.</li>
+                    <li><strong>Action:</strong> Explain the concrete steps <em>you</em> took and why.</li>
+                    <li><strong>Result:</strong> Share the outcome or what you learned.</li>
+                  </ul>
+                  {% else %}
+                  <ul class="mb-0 text-secondary ps-3">
+                    <li><strong>1. Clarify:</strong> Restate the problem and ask about constraints or edge cases.</li>
+                    <li><strong>2. Baseline:</strong> Outline a simple brute-force or first-principles approach.</li>
+                    <li><strong>3. Optimize:</strong> Identify bottlenecks and improve time/space complexity.</li>
+                    <li><strong>4. Verify:</strong> Trace through a small example and boundary inputs.</li>
+                  </ul>
+                  {% endif %}
+                </div>
+              </div>
               <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
-                  <small class="text-muted" id="submitShortcutHint">Press <kbd>Ctrl+Enter</kbd> or <kbd>Cmd+Enter</kbd> to submit. Recommended: 30+ words for complete evaluation.</small>
+                  <small class="text-muted" id="submitShortcutHint">Press <kbd>Enter</kbd> to send, <kbd>Shift+Enter</kbd> for a new line. Recommended: 30+ words for complete evaluation.</small>
                   <small id="draftStatusBadge" class="badge bg-light text-secondary border small d-none" aria-live="polite"></small>
                 </div>
                 <div class="d-flex align-items-center gap-3">
@@ -931,6 +1090,10 @@
                     <span>Daily: <strong class="text-dark">{{ interview_quota.daily_remaining }}</strong> / {{ interview_quota.daily_limit }}</span>
                   </div>
                   {% endif %}
+                  <small id="elapsedTimeBadge" class="text-secondary fw-semibold font-monospace d-inline-flex align-items-center gap-1" role="status" aria-live="off" aria-label="Elapsed answering time">
+                    <i class="fa-regular fa-clock text-primary" aria-hidden="true"></i>
+                    <span id="elapsedTimeText">00:00</span>
+                  </small>
                   <small id="wordCountBadge" class="text-secondary fw-semibold">0 words</small>
                 </div>
               </div>
@@ -961,7 +1124,7 @@
         <!-- Interview progress indicator card -->
         <div class="card glass-card p-4 border-0 mb-4">
           <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="fw-bold mb-0"><i class="fa-solid fa-chart-line text-primary me-2"></i> Session Progress</h5>
+            <h2 class="h5 fw-bold mb-0"><i class="fa-solid fa-chart-line text-primary me-2"></i> Session Progress</h2>
             <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill py-1 px-3 small">
               {{ active_round|default('All Rounds') }}
             </span>
@@ -1000,9 +1163,9 @@
         <!-- Company-Specific Interview Preparation Card (#541) -->
         <div class="card glass-card p-4 border-0 mb-4" id="companyPrepCard">
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h5 class="fw-bold mb-0">
+            <h2 class="h5 fw-bold mb-0">
               <i class="fa-solid fa-building-user text-primary me-2"></i> Company Prep Guide
-            </h5>
+            </h2>
             <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill py-1 px-2 small fw-semibold" id="companyPrepCommunityBadge" title="Maintained by community contributors">
               <i class="fa-solid fa-users me-1"></i> Community-Contributed
             </span>
@@ -1045,9 +1208,9 @@
 
           <!-- Typical Hiring Rounds -->
           <div class="mb-3">
-            <h6 class="fw-bold small text-dark mb-2 d-flex align-items-center">
+            <h3 class="h6 fw-bold small text-dark mb-2 d-flex align-items-center">
               <i class="fa-solid fa-layer-group text-primary me-2"></i> Typical Hiring Rounds
-            </h6>
+            </h3>
             <ol class="list-group list-group-numbered list-group-flush rounded-3 border-0 bg-light p-2 mb-3" id="companyPrepRoundsList">
               {% if company_prep and company_prep.typical_rounds %}
                 {% for round in company_prep.typical_rounds %}
@@ -1066,9 +1229,9 @@
 
           <!-- Commonly Tested Topics -->
           <div class="mb-3">
-            <h6 class="fw-bold small text-dark mb-2 d-flex align-items-center">
+            <h3 class="h6 fw-bold small text-dark mb-2 d-flex align-items-center">
               <i class="fa-solid fa-tags text-primary me-2"></i> Commonly Tested Topics
-            </h6>
+            </h3>
             <div class="d-flex flex-wrap gap-1 mb-3" id="companyPrepTopicsList">
               {% if company_prep and company_prep.commonly_tested_topics %}
                 {% for topic in company_prep.commonly_tested_topics %}
@@ -1086,9 +1249,9 @@
 
           <!-- Preparation Tips -->
           <div class="mb-3">
-            <h6 class="fw-bold small text-dark mb-2 d-flex align-items-center">
+            <h3 class="h6 fw-bold small text-dark mb-2 d-flex align-items-center">
               <i class="fa-solid fa-lightbulb text-warning me-2"></i> Preparation Tips
-            </h6>
+            </h3>
             <ul class="list-unstyled mb-2" id="companyPrepTipsList">
               {% if company_prep and company_prep.preparation_tips %}
                 {% for tip in company_prep.preparation_tips %}
@@ -1121,7 +1284,7 @@
         {% set last_eval = interview.answers[-1].evaluation if interview.answers else None %}
         <div class="card glass-card p-4 border-0 {% if not last_eval %}d-none{% endif %}" id="evaluationPanel">
           <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-            <h5 class="fw-bold mb-0"><i class="fa-solid fa-gauge-high text-primary me-2"></i> Response Evaluation</h5>
+            <h2 class="h5 fw-bold mb-0"><i class="fa-solid fa-gauge-high text-primary me-2"></i> Response Evaluation</h2>
             <span class="badge bg-secondary-subtle text-dark border rounded-pill px-2 py-1 small {% if not (last_eval and last_eval.time_display) %}d-none{% endif %}" id="evalTimingBadge">
               <i class="fa-regular fa-clock text-primary me-1"></i> <span id="evalTimingText">{{ last_eval.time_display|capitalize if last_eval and last_eval.time_display else '' }}</span>
             </span>
@@ -1246,7 +1409,7 @@
             <!-- Suggested Model STAR Polish Rewrite Accordion -->
             <div class="accordion accordion-flush" id="accordionStarRewrite">
               <div class="accordion-item bg-transparent">
-                <h6 class="accordion-header" id="headingStarRewrite">
+                <h3 class="h6 accordion-header" id="headingStarRewrite">
                   <button class="accordion-button collapsed px-0 py-2 small fw-bold text-primary bg-transparent shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#collapseStarRewrite" aria-expanded="false" aria-controls="collapseStarRewrite">
                     <i class="fa-solid fa-wand-magic-sparkles me-1"></i> View Coach's Model STAR Rewrite
                   </button>
@@ -1301,7 +1464,7 @@
               <span class="badge bg-warning-subtle text-dark border border-warning-subtle rounded-pill px-3 py-1 fw-semibold" id="codingDifficultyBadge">Medium</span>
               <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-3 py-1 fw-semibold" id="codingCategoryBadge">Data Structures &amp; Algorithms</span>
             </div>
-            <h3 class="fw-bold mb-0 text-dark" id="codingProblemTitle">Loading DSA Challenge...</h3>
+            <h2 class="h3 fw-bold mb-0 text-dark" id="codingProblemTitle">Loading DSA Challenge...</h2>
           </div>
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <label for="selectCodingDifficulty" class="small fw-semibold text-secondary d-none d-sm-inline">Difficulty:</label>
@@ -1321,26 +1484,26 @@
         <!-- Left Column: Problem Details, Constraints, Examples -->
         <div class="col-lg-5">
           <div class="card glass-card p-4 border-0 h-100">
-            <h5 class="fw-bold mb-3 text-primary">
+            <h3 class="h5 fw-bold mb-3 text-primary">
               <i class="fa-solid fa-file-code me-2"></i> Problem Description
-            </h5>
+            </h3>
             <div id="codingProblemDesc" class="text-secondary small mb-3 lh-base">
               Loading problem statement and algorithmic context...
             </div>
 
-            <h6 class="fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-arrow-right-to-bracket text-primary me-1"></i> Input / Output Format</h6>
+            <h4 class="h6 fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-arrow-right-to-bracket text-primary me-1"></i> Input / Output Format</h4>
             <div class="p-3 bg-light rounded-3 border small mb-3">
               <div class="mb-1"><b>Input:</b> <span id="codingInputFormat" class="text-secondary">Standard arguments</span></div>
               <div><b>Output:</b> <span id="codingOutputFormat" class="text-secondary">Computed result</span></div>
             </div>
 
-            <h6 class="fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-triangle-exclamation text-warning me-1"></i> Constraints</h6>
+            <h4 class="h6 fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-triangle-exclamation text-warning me-1"></i> Constraints</h4>
             <ul id="codingConstraintsList" class="small text-secondary mb-3 ps-3">
               <li>1 &lt;= N &lt;= 10^5</li>
               <li>Optimal algorithmic complexity expected.</li>
             </ul>
 
-            <h6 class="fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-list-check text-success me-1"></i> Examples</h6>
+            <h4 class="h6 fw-bold text-dark mt-2 mb-2 small"><i class="fa-solid fa-list-check text-success me-1"></i> Examples</h4>
             <div id="codingExamplesContainer" class="d-flex flex-column gap-2 mb-3">
               <!-- Populated dynamically -->
             </div>
@@ -1387,9 +1550,9 @@
             <div id="codingResultsPanel" class="d-none">
               <hr class="my-3"/>
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h5 class="fw-bold mb-0">
+                <h3 class="h5 fw-bold mb-0">
                   <i class="fa-solid fa-square-poll-vertical text-primary me-2"></i> Assessment Results
-                </h5>
+                </h3>
                 <div>
                   <span class="badge rounded-pill px-3 py-2 fw-semibold" id="codingVerdictBadge">Pending</span>
                 </div>
@@ -1430,14 +1593,14 @@
               </div>
 
               <!-- Test Cases Breakdown -->
-              <h6 class="fw-bold text-dark mb-2 small"><i class="fa-solid fa-vial-circle-check text-primary me-1"></i> Test Case Execution Results</h6>
+              <h4 class="h6 fw-bold text-dark mb-2 small"><i class="fa-solid fa-vial-circle-check text-primary me-1"></i> Test Case Execution Results</h4>
               <div id="testCasesContainer" class="d-flex flex-column gap-2 mb-3">
                 <!-- Test cases populated dynamically -->
               </div>
 
               <!-- Feedback and Optimization Suggestions -->
               <div class="p-3 bg-light rounded-3 border small">
-                <h6 class="fw-bold text-dark mb-1 small"><i class="fa-solid fa-lightbulb text-warning me-1"></i> Algorithmic Feedback &amp; Suggestions</h6>
+                <h4 class="h6 fw-bold text-dark mb-1 small"><i class="fa-solid fa-lightbulb text-warning me-1"></i> Algorithmic Feedback &amp; Suggestions</h4>
                 <p id="codeFeedbackText" class="text-secondary mb-2 lh-base">--</p>
                 <ul id="codeSuggestionsList" class="mb-0 text-secondary ps-3">
                 </ul>
@@ -1457,9 +1620,9 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-0 pb-0">
-          <h5 class="modal-title fw-bold" id="completionModalLabel">
+          <h2 class="h5 modal-title fw-bold" id="completionModalLabel">
             <i class="fa-solid fa-trophy text-warning me-2"></i> Mock Interview Completed!
-          </h5>
+          </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4 text-center">
@@ -1468,7 +1631,7 @@
               Placement Ready
             </span>
           </div>
-          <h2 class="fw-bold mb-2">Overall Interview Score: <span id="modalOverallScore" class="text-primary">--</span>/100</h2>
+          <h3 class="h2 fw-bold mb-2">Overall Interview Score: <span id="modalOverallScore" class="text-primary">--</span>/100</h3>
           <p class="text-secondary small mb-4" id="modalSummaryFeedback">
             Congratulations on completing your mock placement interview session! Review your performance metrics below.
           </p>
@@ -1477,21 +1640,21 @@
             <div class="col-md-4">
               <div class="card bg-light border-0 p-3 rounded-3 text-center">
                 <span class="small text-muted fw-semibold">HR Evaluation</span>
-                <h4 class="fw-bold my-1 text-primary" id="modalHrScore">--</h4>
+                <div class="h4 fw-bold my-1 text-primary" id="modalHrScore">--</div>
                 <span class="small text-secondary">Communication clarity</span>
               </div>
             </div>
             <div class="col-md-4">
               <div class="card bg-light border-0 p-3 rounded-3 text-center">
                 <span class="small text-muted fw-semibold">Technical Round</span>
-                <h4 class="fw-bold my-1 text-primary" id="modalTechScore">--</h4>
+                <div class="h4 fw-bold my-1 text-primary" id="modalTechScore">--</div>
                 <span class="small text-secondary">Technical accuracy</span>
               </div>
             </div>
             <div class="col-md-4">
               <div class="card bg-light border-0 p-3 rounded-3 text-center">
                 <span class="small text-muted fw-semibold">Behavioral Round</span>
-                <h4 class="fw-bold my-1 text-primary" id="modalBehScore">--</h4>
+                <div class="h4 fw-bold my-1 text-primary" id="modalBehScore">--</div>
                 <span class="small text-secondary">STAR structure</span>
               </div>
             </div>
@@ -1535,26 +1698,26 @@
 
           <!-- Comprehensive Performance Breakdown Card (#267) -->
           <div class="card border rounded-3 p-3 mb-4 text-start bg-white shadow-sm" id="modalCompetencyBreakdownCard">
-            <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Competency & Skills Breakdown</h6>
+            <h4 class="h6 fw-bold text-dark mb-3"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Competency & Skills Breakdown</h4>
             <div class="row g-3 mb-3" id="modalCompetencyPillars">
               <div class="col-6 col-md-3 text-center border-end">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-code text-primary me-1"></i>Technical</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownTechScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownTechScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownTechRating">--</span>
               </div>
               <div class="col-6 col-md-3 text-center border-end">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-comments text-success me-1"></i>Communication</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownCommScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownCommScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownCommRating">--</span>
               </div>
               <div class="col-6 col-md-3 text-center border-end">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-brain text-warning me-1"></i>Problem-Solving</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownProbScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownProbScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownProbRating">--</span>
               </div>
               <div class="col-6 col-md-3 text-center">
                 <span class="small text-muted d-block mb-1"><i class="fa-solid fa-bullseye text-danger me-1"></i>Relevance</span>
-                <h5 class="fw-bold text-dark mb-0" id="breakdownRelScore">--</h5>
+                <div class="h5 fw-bold text-dark mb-0" id="breakdownRelScore">--</div>
                 <span class="badge bg-light text-secondary border small mt-1" id="breakdownRelRating">--</span>
               </div>
             </div>
@@ -1626,9 +1789,9 @@
       <div class="modal-content rounded-4 border-0 shadow">
         <div class="modal-header border-bottom-0 pb-0">
           <div>
-            <h5 class="modal-title fw-bold" id="useMyStoriesModalLabel">
+            <h2 class="h5 modal-title fw-bold" id="useMyStoriesModalLabel">
               <i class="fa-solid fa-star text-warning me-2"></i>My Behavioural Stories Bank
-            </h5>
+            </h2>
             <p class="small text-muted mb-0">
               Suggested STAR stories matching your current question's competencies.
             </p>
