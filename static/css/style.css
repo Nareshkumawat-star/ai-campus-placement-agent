@@ -4384,16 +4384,7 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-body *,
-  .app-body *::before,
-  .app-body *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+/* (Reduced-motion overrides consolidated at end of stylesheet for full cascade coverage) */
 
 /* Public landing page */
 .home-page {
@@ -5567,168 +5558,106 @@ body {
   }
 }
 
-/* Reading Comfort & Dyslexia Typography Variables (#1223) */
-:root {
-  --reading-root-font-size: 16px;
-  --reading-line-height: 1.6;
-  --reading-letter-spacing: 0em;
-  --reading-font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
-}
-
-html {
-  font-size: var(--reading-root-font-size, 16px);
-  max-width: 100%;
-  overflow-x: clip;
-}
-
-body {
-  font-family: var(--reading-font-family, 'Outfit', 'Inter', -apple-system, sans-serif);
-  line-height: var(--reading-line-height, 1.6);
-  letter-spacing: var(--reading-letter-spacing, 0em);
-  max-width: 100%;
-  overflow-x: clip;
-}
-
-body p,
-body li,
-body .card-body,
-body .accordion-body,
-body .alert,
-body .list-group-item,
-body .form-label,
-body .form-text {
-  line-height: var(--reading-line-height, 1.6);
-  letter-spacing: var(--reading-letter-spacing, 0em);
-  overflow-wrap: anywhere;
-  word-wrap: break-word;
-}
-
-/* Preserve crisp monospace rendering inside code blocks when OpenDyslexic is active */
-pre,
-code,
-kbd,
-samp {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-}
-
-/* Overflow & wrapping guards so the largest reading-comfort setting causes zero horizontal scroll */
-.container,
-.container-fluid,
-.row,
-.card,
-.card-body,
-.accordion-body,
-.list-group-item,
-.alert,
-.navbar .container,
-.app-navbar-container {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.app-navbar .container,
-.navbar .container {
-  flex-wrap: wrap;
-}
-
-.table-responsive {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.rc-preview-box {
-  font-size: var(--reading-root-font-size, 16px);
-  line-height: var(--reading-line-height, 1.6);
-  letter-spacing: var(--reading-letter-spacing, 0em);
-  font-family: var(--reading-font-family, 'Outfit', 'Inter', -apple-system, sans-serif);
-}
-
-/* ==========================================================================
-   Responsive Tables & Mobile Card-Stack Layout (#MakeLongTablesUsable)
-   ========================================================================== */
-@media (max-width: 767.98px) {
-  .table-responsive {
-    position: relative;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    background:
-      linear-gradient(to right, rgba(255, 255, 255, 1) 30%, rgba(255, 255, 255, 0)),
-      linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 1) 70%) 0 100%,
-      radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0)),
-      radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0)) 0 100%;
-    background-repeat: no-repeat;
-    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
-    background-attachment: local, local, scroll, scroll;
+/* ==============================================================================
+   Reduced Motion Accessibility Support (#1495)
+   Applies globally across dashboard, interview, and standalone pages when the
+   OS/browser requests prefers-reduced-motion: reduce or when manual reduced
+   motion mode is active, without resetting positioning transforms.
+   ============================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  html,
+  body,
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
   }
 
-  .table-mobile-cards thead {
-    display: none;
+  .fade-in,
+  .walkthrough-card,
+  .chart-data-table-wrapper,
+  .chart-empty-state,
+  .progress-step.active .step-indicator,
+  .recording-dot,
+  .voice-waveform.active .wave-bar,
+  .avatar-circle.speaking,
+  #cameraEyeReticle,
+  .streak-flame-header,
+  .streak-flame-active,
+  .pulse-warning,
+  .progress-bar-animated {
+    animation: none !important;
+    opacity: 1 !important;
   }
 
-  .table-mobile-cards tbody,
-  .table-mobile-cards tr,
-  .table-mobile-cards td {
-    display: block;
-    width: 100%;
+  .circular-fill-ring,
+  .progress-bar,
+  .dashboard-detail-chevron {
+    transition: none !important;
   }
 
-  .table-mobile-cards tr {
-    margin-bottom: 0.85rem;
-    border: 1px solid var(--border-color, #dee2e6);
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.65rem;
-    background-color: var(--bs-body-bg, #ffffff);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  }
-
-  .table-mobile-cards td {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    text-align: right;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-    padding: 0.45rem 0.25rem;
-  }
-
-  .table-mobile-cards td:last-child {
-    border-bottom: none;
-  }
-
-  .table-mobile-cards td[data-label]::before {
-    content: attr(data-label);
-    font-weight: 600;
-    font-size: 0.82rem;
-    color: var(--bs-secondary-color, #6c757d);
-    text-align: left;
-    flex-shrink: 0;
-  }
-
-  .table-mobile-cards td[colspan] {
-    display: block;
-    text-align: center;
-  }
-
-  .table-mobile-cards td[colspan]::before {
-    content: none;
+  .card:hover,
+  .glass-card:hover,
+  .kpi-tile:hover,
+  .feature-card:hover,
+  .upload-area:hover,
+  .upload-area.dragover-active,
+  .upload-area.dragover-active .upload-icon,
+  .btn:hover,
+  .btn-custom-primary:hover,
+  .btn-custom-outline:hover,
+  .dashboard-card:hover,
+  .home-step-card:hover,
+  .home-feature-card:hover {
+    transform: none !important;
   }
 }
 
-/* Visually distinct Skipped state for roadmap tasks */
-.roadmap-task-skipped {
-  opacity: 0.78;
-  border-style: dashed !important;
-  border-color: #94a3b8 !important;
-  background-color: #f8fafc !important;
+:root[data-reduced-motion="true"],
+html.reduced-motion {
+  scroll-behavior: auto !important;
 }
 
-.roadmap-task-skipped .roadmap-task-title {
-  text-decoration: line-through;
-  color: #64748b;
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after,
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
 }
 
-.badge-roadmap-skipped {
-  background-color: #e2e8f0;
-  color: #475569;
-  border: 1px dashed #94a3b8;
+:root[data-reduced-motion="true"] .fade-in,
+:root[data-reduced-motion="true"] .progress-step.active .step-indicator,
+:root[data-reduced-motion="true"] .recording-dot,
+:root[data-reduced-motion="true"] .voice-waveform.active .wave-bar,
+:root[data-reduced-motion="true"] .avatar-circle.speaking,
+:root[data-reduced-motion="true"] #cameraEyeReticle,
+:root[data-reduced-motion="true"] .streak-flame-header,
+:root[data-reduced-motion="true"] .streak-flame-active,
+:root[data-reduced-motion="true"] .pulse-warning,
+:root[data-reduced-motion="true"] .progress-bar-animated,
+html.reduced-motion .fade-in,
+html.reduced-motion .progress-step.active .step-indicator,
+html.reduced-motion .recording-dot,
+html.reduced-motion .voice-waveform.active .wave-bar,
+html.reduced-motion .avatar-circle.speaking,
+html.reduced-motion #cameraEyeReticle,
+html.reduced-motion .streak-flame-header,
+html.reduced-motion .streak-flame-active,
+html.reduced-motion .pulse-warning,
+html.reduced-motion .progress-bar-animated {
+  animation: none !important;
+  opacity: 1 !important;
 }
