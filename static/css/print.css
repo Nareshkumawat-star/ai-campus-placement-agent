@@ -96,13 +96,14 @@
     visibility: hidden !important;
   }
 
-  /* All Buttons & Interactive Controls */
-  button,
+  /* All Buttons & Interactive Controls (keep accordion section headers visible) */
+  button:not(.accordion-button),
   .btn,
+  .no-print,
   input[type="button"],
   input[type="submit"],
   input[type="reset"],
-  [role="button"],
+  [role="button"]:not(.accordion-button),
   .btn-group,
   .btn-print-report,
   .btn-print-page,
@@ -274,7 +275,20 @@
     transition: none !important;
   }
 
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    color: #000000 !important;
+  }
+
   .accordion-button {
+    display: block !important;
+    visibility: visible !important;
     background: #f9fafb !important;
     color: #000000 !important;
     pointer-events: none !important;
@@ -336,18 +350,17 @@
   }
 
   /* ----------------------------------------------------------------------------
-     8. Links: Show Full URLs Only Where Useful
+     8. Links: Show Full Link Addresses in Printed Report
      ---------------------------------------------------------------------------- */
-  /* Prevent printing href for standard anchor links, buttons, and page navigation */
   a[href]::after {
     content: "";
   }
 
-  /* Show full URLs only for explicit external resources and links flagged as useful */
-  a.print-url[href^="http"]::after,
-  .print-urls a[href^="http"]::after,
-  .show-print-url[href^="http"]::after,
-  article a[href^="http"]:not([href*="javascript"]):not(.btn):not(.nav-link):not([href*="ai-campus"])::after,
+  main a[href^="http"]:not(.btn):not(.nav-link):not([href^="javascript"])::after,
+  a.print-url[href]::after,
+  .print-urls a[href]::after,
+  .show-print-url[href]::after,
+  article a[href^="http"]:not([href*="javascript"]):not(.btn):not(.nav-link)::after,
   .external-reference a[href^="http"]::after {
     content: " (" attr(href) ")";
     font-size: 85%;
