@@ -2034,6 +2034,26 @@ def dashboard(analysis_id: str) -> str:
             "excludes_contact_and_resume": True,
         }
 
+    try:
+        from utils.personal_details_advisor import detect_unnecessary_personal_details
+        has_img = False
+        if isinstance(format_compatibility, dict):
+            has_img = bool((format_compatibility.get("embedded_images") or {}).get("detected"))
+        personal_details_advice = detect_unnecessary_personal_details(
+            (keyword_highlighter or {}).get("raw_resume_text", ""),
+            has_embedded_photo=has_img,
+        )
+    except Exception as pda_err:
+        logger.warning(f"Error running personal details advisor: {pda_err}")
+        personal_details_advice = {
+            "has_flags": False,
+            "flag_count": 0,
+            "flags": [],
+            "advisory_only": True,
+            "blocks_analysis": False,
+            "conventions_note": "",
+        }
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
