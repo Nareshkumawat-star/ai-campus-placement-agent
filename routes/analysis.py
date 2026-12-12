@@ -2019,6 +2019,21 @@ def dashboard(analysis_id: str) -> str:
             "empty_message": "No projects were detected in your resume. Add 1-2 projects with the problem solved, tech stack, your contribution, a measurable result, and a code/demo link.",
         }
 
+    try:
+        from utils.chat_summary_service import build_chat_summary
+        chat_summary = build_chat_summary(analysis_record)
+    except Exception as cs_err:
+        logger.warning(f"Error building chat summary: {cs_err}")
+        chat_summary = {
+            "summary_text": "",
+            "ats_score": 0,
+            "company_name": analysis_record.get("company_name", "Target Role"),
+            "strengths": [],
+            "top_fixes": [],
+            "includes_name": False,
+            "excludes_contact_and_resume": True,
+        }
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
