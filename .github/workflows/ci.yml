@@ -227,9 +227,9 @@ jobs:
         run: |
           python scripts/validate_skill_quizzes.py --strict
 
-      - name: Validate Achievement Badge Rules Schema
+      - name: Validate Company Profiles Schema & Duplicates
         run: |
-          python scripts/validate_achievement_badges.py --strict
+          python scripts/validate_company_data.py --strict
 
       - name: Verify Data Dictionary Is Up To Date
         env:

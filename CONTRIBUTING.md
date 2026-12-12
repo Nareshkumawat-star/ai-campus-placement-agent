@@ -523,9 +523,53 @@ Company data is stored as JSON in the `data/` directory:
 - **`data/company_interview_prep.json`**: Interview preparation guides, typical rounds, and tested topics.
 - **`data/company_contribution_template.json`**: A reference template showing the exact JSON format for submitting a new company profile.
 
+### How to Add a New Company
+
+Follow these steps to add a company profile safely to `data/companies.json`:
+
+1. **Choose a unique canonical company name** (names are checked case-insensitively across `data/companies.json`, so `"Stripe"` and `"stripe"` will collide and fail CI).
+2. **Add an entry in alphabetical order** to [`data/companies.json`](data/companies.json) using this template (all 11 required fields must be present and non-empty, and unknown/misspelled keys are rejected because [`data/schemas/company.schema.json`](data/schemas/company.schema.json) enforces `"additionalProperties": false`):
+
+```json
+  "ExampleCorp": {
+    "overview": "ExampleCorp builds cloud developer tools and distributed data platforms.",
+    "hiring_process": "Online Assessment -> Technical Interview 1 -> Technical Interview 2 -> HR Interview.",
+    "technical_rounds": "Covers Data Structures, Algorithms, SQL, and REST API design.",
+    "hr_rounds": "Focuses on ownership, teamwork, and situational behavioral questions.",
+    "frequent_topics": [
+      "Arrays & HashMaps",
+      "Trees & Graphs",
+      "SQL Queries & Indexing"
+    ],
+    "required_skills": [
+      "Python or Java",
+      "Data Structures & Algorithms",
+      "Relational Databases"
+    ],
+    "prep_tips": "Practice medium coding problems, review SQL joins, and walk through trade-offs clearly.",
+    "eligibility": "Minimum 6.5 CGPA with no active backlogs; open to CS, IT, and ECE graduates.",
+    "last_updated": "2026-12-01",
+    "source_name": "ExampleCorp Careers Portal",
+    "source_url": "https://careers.examplecorp.com/students",
+    "min_cgpa": 6.5,
+    "max_backlogs": 0,
+    "branches": ["CS", "IT", "ECE"],
+    "eligibility_source": "ExampleCorp Campus Drive Guidelines",
+    "is_verified": false,
+    "verification_status": "pending",
+    "verified_by": null
+  }
+```
+
+3. **Run the strict validator locally before opening a PR** (the same gate runs automatically in CI under `.github/workflows/ci.yml` and fails the build on invalid, misspelled, or duplicate entries):
+
+```bash
+python scripts/validate_company_data.py --strict
+```
+
 ### Schema Requirements
 
-When contributing or updating a company entry, make sure all required fields are present and properly typed according to the formal JSON Schema in [`data/schemas/company.schema.json`](data/schemas/company.schema.json) (#855):
+When contributing or updating a company entry, make sure all required fields are present and properly typed according to the formal JSON Schema in [`data/schemas/company.schema.json`](data/schemas/company.schema.json) (#855, #1497):
 
 #### 1. Hiring Guide Profiles (`data/companies.json`)
 - `overview` (`string`, required): Summary of the company, engineering culture, and work domains (minimum 10 characters).
@@ -539,12 +583,15 @@ When contributing or updating a company entry, make sure all required fields are
 - `last_updated` (`string`, required): Revision date in strict ISO 8601 calendar format (`YYYY-MM-DD`, e.g. `2026-11-20`).
 - `source_name` (`string`, required): Name of the reference source or careers portal (e.g. `Google Careers`).
 - `source_url` (`string`, required): Canonical URL starting with `http://` or `https://` with a valid domain.
-- `min_cgpa` (`number`, optional): Minimum CGPA threshold (e.g. `6.5` or `7.0`).
-- `max_backlogs` (`integer`, optional): Maximum allowed active backlogs (e.g. `0`).
-- `branches` (`list` of `string`s, optional): Allowed branches (e.g. `["All"]` or `["CS", "IT", "ECE"]`).
-- `eligibility_source` (`string`, optional): Source note for the eligibility criteria.
+- `min_cgpa` (`number | null`, optional): Minimum CGPA threshold (`0` to `10`, e.g. `6.5` or `7.0`).
+- `max_backlogs` (`integer | null`, optional): Maximum allowed active backlogs (`>= 0`, e.g. `0`).
+- `branches` (`list` of non-empty `string`s, optional): Allowed branches (e.g. `["All"]` or `["CS", "IT", "ECE"]`).
+- `eligibility_source` (`string | null`, optional): Source note for the eligibility criteria.
+- `is_verified` (`boolean`, optional): Whether the profile has been verified against official sources.
+- `verification_status` (`string`, optional): Must be one of `"verified"`, `"pending"`, or `"unverified"`.
+- `verified_by` (`string | null`, optional): Team or maintainer who verified the profile.
 
-> **Note on Unique Names**: Company names must be unique (case-insensitively). Duplicate keys in the JSON or case-insensitive duplicate names will fail the automated CI schema check.
+> **Note on Unique Names & Typos**: Company names must be unique (case-insensitively), and unknown/misspelled field names are disallowed (`"additionalProperties": false`). Duplicate JSON keys, duplicate company names, missing required fields, or misspelled keys will fail the automated CI check (`python scripts/validate_company_data.py --strict`).
 
 #### 2. Interview Prep Profiles (`data/company_interview_prep.json`)
 - `company_name` (`string`): Display name of the company.
