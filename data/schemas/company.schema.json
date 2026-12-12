@@ -124,6 +124,10 @@
         "verified_by": {
           "type": ["string", "null"],
           "description": "Team or individual who verified the profile"
+        },
+        "assessment": {
+          "$ref": "#/definitions/AssessmentPattern",
+          "description": "Optional online assessment section breakdown, cutoffs, and verification metadata (#1216)"
         }
       },
       "additionalProperties": false
