@@ -13,6 +13,8 @@ class Config:
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     DATABASE_PATH = os.getenv("DATABASE_PATH", os.path.join("data", "campus_agent.db"))
+    SQLITE_BUSY_TIMEOUT_MS = max(1000, int(os.getenv("SQLITE_BUSY_TIMEOUT_MS", "10000")))
+    SQLITE_CONNECTION_TIMEOUT = max(10.0, SQLITE_BUSY_TIMEOUT_MS / 1000.0)
     DATABASE_URL = (
         os.getenv("DATABASE_URL")
         or os.getenv("POSTGRES_URL")
@@ -85,6 +87,8 @@ else:
 UPLOAD_FOLDER = STORAGE_DIR / "uploads"
 REPORT_FOLDER = STORAGE_DIR / "reports"
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(STORAGE_DIR / "placement_agent.db")))
+SQLITE_BUSY_TIMEOUT_MS = Config.SQLITE_BUSY_TIMEOUT_MS
+SQLITE_CONNECTION_TIMEOUT = Config.SQLITE_CONNECTION_TIMEOUT
 DATABASE_URL = (
     os.getenv("DATABASE_URL")
     or os.getenv("POSTGRES_URL")

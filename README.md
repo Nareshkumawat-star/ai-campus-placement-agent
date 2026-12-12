@@ -980,17 +980,18 @@ Here are solutions to the most common setup and runtime issues:
 
 ---
 
-### 6. SQLite Database Errors or Corrupted State (`sqlite3.OperationalError`)
-- **Cause**: A schema migration conflict or partially locked database file during local testing.
-- **Solution**:
-  - The SQLite database is stored locally at `data/campus_agent.db`.
-  - Stop the Flask server (`Ctrl+C`), back up or delete `data/campus_agent.db`:
+### 6. SQLite Concurrency (`WAL` Mode, `busy_timeout`) & Troubleshooting (`sqlite3.OperationalError`)
+- **Concurrency & Locking Protection (#1492)**:
+  - Every SQLite connection created via `db/connection.py` and `utils/database.py` (`get_db_connection()`, `create_connection()`, `connect_service_db()`) enables **Write-Ahead Logging (`PRAGMA journal_mode=WAL`)**, **`PRAGMA busy_timeout`** (default `10000` ms, configurable via `SQLITE_BUSY_TIMEOUT_MS`), **`PRAGMA synchronous=NORMAL`**, and `BEGIN IMMEDIATE` write locking for analysis and interview session saves so concurrent requests wait cleanly instead of failing with `database is locked`.
+- **If Local DB State Is Corrupted**:
+  - The default SQLite database is stored locally at `placement_agent.db` (or `data/campus_agent.db` / `DATABASE_PATH` if configured).
+  - Stop the Flask server (`Ctrl+C`), back up or delete the `.db` (plus `-wal` / `-shm`) files:
     ```bash
     # Linux / macOS
-    rm data/campus_agent.db
+    rm -f placement_agent.db* data/campus_agent.db*
 
     # Windows
-    del data\campus_agent.db
+    del placement_agent.db* data\campus_agent.db*
     ```
   - Restart `python app.py`. The database and all necessary tables will be automatically recreated.
 
