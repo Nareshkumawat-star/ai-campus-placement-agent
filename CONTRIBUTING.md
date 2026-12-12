@@ -10,6 +10,7 @@ Thank you for your interest in contributing to the AI Campus Placement Agent! We
 - [Development Setup](#development-setup)
 - [Contributing Guidelines](#contributing-guidelines)
 - [Docstring Style & API Documentation](#docstring-style--api-documentation)
+- [Prompt Engineering & Versioning](#prompt-engineering--versioning)
 - [Contributing Company Interview Preparation Guides](#contributing-company-interview-preparation-guides)
 - [Pull Request Process](#pull-request-process)
 - [Reporting Issues](#reporting-issues)
@@ -25,6 +26,10 @@ Before submitting code changes or exploring new features, contributors are stron
 - **Agent Pipeline**: Specialization of `CoordinatorAgent`, `ResumeAgent`, `RolePrepAgent`, `RoadmapAgent`, and `InterviewAgent`.
 - **Interview Lifecycle**: State machine diagram covering session checkpoints, STAR grading, pausing, and transcripts.
 - **Relational Schema**: Entity-Relationship (ER) diagram of core database tables (`users`, `analyses`, `interviews`, `job_applications`, `student_profiles`, etc.).
+
+## Prompt Engineering & Versioning
+
+All AI prompt templates live in `prompts/*.txt`. Before editing an existing prompt or adding a new one, read the [AI Prompt Catalog & Maintenance Guide](docs/PROMPT_CATALOG.md) for every prompt's input fields, expected output schema, known failure modes, the version-bump + regression-test rules, and the new-prompt documentation template.
 
 ## Getting Started
 
