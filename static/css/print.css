@@ -239,7 +239,9 @@
   .mobile-action-bar,
   .progress-overlay,
   #sessionExpiryModal,
+  #sessionExpiryBanner,
   .session-warning-toast,
+  .session-draft-restore-banner,
   .alert-dismissible .btn-close {
     display: none !important;
     visibility: hidden !important;
@@ -504,7 +506,7 @@
   }
 
   /* ----------------------------------------------------------------------------
-     8. Links: Show Full URLs Only Where Useful
+     8. Links: Show Full Link Addresses in Printed Report
      ---------------------------------------------------------------------------- */
   a[href]::after {
     content: "";
