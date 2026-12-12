@@ -1736,6 +1736,8 @@
       attachEventHandlers();
     })();
   </script>
+<script>window.__GLOSSARY_TOOLTIP_TERMS__ = {{ (glossary_tooltip_terms if glossary_tooltip_terms is defined else [])|tojson }};</script>
+<script src="{{ url_for('static', filename='js/glossary_tooltips.js') }}"></script>
 </body>
 
 </html>
