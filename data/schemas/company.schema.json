@@ -126,7 +126,7 @@
           "description": "Team or individual who verified the profile"
         }
       },
-      "additionalProperties": true
+      "additionalProperties": false
     }
   }
 }
