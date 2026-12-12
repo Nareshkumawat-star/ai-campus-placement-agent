@@ -14,6 +14,17 @@ import time
 from typing import List, Optional, Tuple, Union, Dict, Any
 from PyPDF2 import PdfReader
 from PyPDF2.errors import PdfReadError
+
+try:
+    from PyPDF2.errors import DependencyError as _PyPDF2DependencyError
+except ImportError:  # pragma: no cover
+    _PyPDF2DependencyError = ()
+
+try:
+    from PyPDF2.errors import FileNotDecryptedError as _PyPDF2FileNotDecryptedError
+except ImportError:  # pragma: no cover
+    _PyPDF2FileNotDecryptedError = ()
+
 import config
 from utils.format_checker import (
     check_pdf_format_compatibility,
@@ -57,6 +68,28 @@ MAX_RESUME_FILE_SIZE_BYTES = getattr(
 PDF_MAGIC_BYTES = b"%PDF-"
 DOCX_MAGIC_BYTES = b"PK\x03\x04"
 
+UNLOCKED_PDF_MESSAGE = (
+    "This PDF is password-protected. Please upload an unlocked copy of your resume "
+    "or save/export the PDF without password protection, then try again."
+)
+
+
+def _is_pdf_encryption_error(exc: Exception, raw_bytes: Optional[bytes] = None) -> bool:
+    """Return True if an exception indicates an encrypted or password-protected PDF."""
+    if _PyPDF2FileNotDecryptedError and isinstance(exc, _PyPDF2FileNotDecryptedError):
+        return True
+    if _PyPDF2DependencyError and isinstance(exc, _PyPDF2DependencyError):
+        msg_lower = str(exc).lower()
+        if any(term in msg_lower for term in ("pycryptodome", "aes", "crypt", "decrypt", "encrypt")):
+            return True
+    msg_lower = str(exc).lower()
+    if any(term in msg_lower for term in ("decrypt", "password", "encrypted", "pycryptodome")):
+        return True
+    if raw_bytes and b"/Encrypt" in raw_bytes:
+        return True
+    return False
+
+
 class ResumeExtractionError(Exception):
     """Raised when an uploaded resume file cannot be validated or parsed."""
 
@@ -73,27 +106,35 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
         )
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
-    except PdfReadError as exc:
+        if getattr(reader, "is_encrypted", False):
+            raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400)
+        pages = list(reader.pages)
+    except ResumeExtractionError:
+        raise
+    except Exception as exc:
+        if _is_pdf_encryption_error(exc, file_bytes):
+            raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400) from exc
+        if isinstance(exc, PdfReadError):
+            raise ResumeExtractionError(
+                "The uploaded PDF is corrupted or unreadable. Please check the file and try again."
+            ) from exc
         raise ResumeExtractionError(
             "The uploaded PDF is corrupted or unreadable. Please check the file and try again."
         ) from exc
 
-    if reader.is_encrypted:
-        raise ResumeExtractionError(
-            "This PDF is password-protected. Please upload an unlocked copy of your resume or save/export the PDF without password protection, then try again."
-        )
-
     pages_text = []
-    for page in reader.pages:
+    for page in pages:
         try:
             page_txt = page.extract_text() or ""
-        except Exception:
+        except Exception as exc:
+            if _is_pdf_encryption_error(exc, file_bytes):
+                raise ResumeExtractionError(UNLOCKED_PDF_MESSAGE, status_code=400) from exc
             page_txt = ""
         if page_txt.strip():
             pages_text.append(page_txt)
 
     extracted = "\n".join(pages_text).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "The uploaded PDF appears to be scanned or image-based with no readable text. "
@@ -124,7 +165,7 @@ def extract_text_from_docx_bytes(file_bytes: bytes) -> str:
                 paragraphs.append("".join(runs))
 
     extracted = "\n".join(paragraphs).strip()
-    min_chars = int(getattr(Config, "MIN_PDF_TEXT_CHARS", 100))
+    min_chars = int(getattr(config, "MIN_PDF_TEXT_CHARS", 100))
     if len(extracted) < min_chars:
         raise ResumeExtractionError(
             "Could not extract sufficient text from DOCX document: No extractable text found. "
@@ -148,10 +189,10 @@ def extract_resume_input(
         if not file_bytes:
             raise ResumeExtractionError("The uploaded file is empty. Please upload a valid resume.")
 
-        max_bytes = int(getattr(Config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
+        max_bytes = int(getattr(config, "MAX_UPLOAD_SIZE_MB", 5)) * 1024 * 1024
         if len(file_bytes) > max_bytes:
             raise ResumeExtractionError(
-                f"The uploaded file exceeds the maximum allowed size of {getattr(Config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
+                f"The uploaded file exceeds the maximum allowed size of {getattr(config, 'MAX_UPLOAD_SIZE_MB', 5)} MB."
             )
 
         if filename.endswith(".pdf"):
@@ -357,10 +398,7 @@ class PasswordProtectedPDFError(ValueError):
     """Raised when a PDF requires a password before its text can be read."""
 
     def __init__(self) -> None:
-        super().__init__(
-            "This PDF is password-protected. Please upload an unlocked copy of your resume "
-            "or save/export the PDF without password protection, then try again."
-        )
+        super().__init__(UNLOCKED_PDF_MESSAGE)
 
 
 
@@ -505,14 +543,23 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         logger.error("Validation error reading PDF: %s", str(ve))
         raise ve
     except PdfReadError as pre:
-        if any(term in str(pre).lower() for term in ("decrypt", "password", "encrypted")):
+        if _is_pdf_encryption_error(pre):
             logger.warning("Rejected password-protected PDF after parser decryption failure.")
             raise PasswordProtectedPDFError() from pre
         logger.error(f"PyPDF2 ReadError encountered: {str(pre)}")
         raise ValueError("The uploaded PDF is corrupted or unreadable. Please check the file and try again.")
     except Exception as e:
+        raw_bytes = None
+        try:
+            with open(pdf_path, "rb") as fh:
+                raw_bytes = fh.read(65536)
+        except Exception:
+            raw_bytes = None
+        if _is_pdf_encryption_error(e, raw_bytes):
+            logger.warning("Rejected password-protected PDF upload after parser exception.")
+            raise PasswordProtectedPDFError() from e
         logger.error(f"Unexpected error reading PDF: {str(e)}")
-        raise ValueError(f"Unable to read PDF file: {str(e)}")
+        raise ValueError("Unable to read PDF file. Please upload a valid, unlocked PDF resume.")
 
 
 def extract_text_with_ocr_fallback(pdf_path: str) -> str:

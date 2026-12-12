@@ -953,6 +953,9 @@ def check_pdf_format_compatibility(file_input: Union[str, bytes, io.BytesIO, Pat
         else:
             return _fallback_text_check("")
 
+        if getattr(reader, "is_encrypted", False):
+            return _fallback_text_check("")
+
         # Extract text across all pages
         full_text = ""
         for page in reader.pages:

@@ -45,6 +45,8 @@ from utils.pdf_reader import (
     normalize_resume_text,
     ScannedPDFError,
     PasswordProtectedPDFError,
+    UNLOCKED_PDF_MESSAGE,
+    _is_pdf_encryption_error,
     MAX_RESUME_TEXT_CHARS,
     ALLOWED_RESUME_EXTENSIONS,
 )
@@ -572,13 +574,28 @@ def _extract_and_validate_resume(req, *, upload_folder=None):
                     pass
             return None, None, None, str(ve)
         except Exception as err:
+            raw_bytes = None
+            try:
+                if os.path.exists(saved_file_path):
+                    with open(saved_file_path, "rb") as fh:
+                        raw_bytes = fh.read(65536)
+            except Exception:
+                raw_bytes = None
+            if _is_pdf_encryption_error(err, raw_bytes):
+                logger.warning("Password-protected PDF rejected after unexpected parser error.")
+                if not keep_files and os.path.exists(saved_file_path):
+                    try:
+                        os.remove(saved_file_path)
+                    except Exception:
+                        pass
+                return None, None, None, UNLOCKED_PDF_MESSAGE
             logger.error(f"Unexpected error reading resume file: {err}")
             if not keep_files and os.path.exists(saved_file_path):
                 try:
                     os.remove(saved_file_path)
                 except Exception:
                     pass
-            return None, None, None, f"Could not process uploaded file: {str(err)}"
+            return None, None, None, "Could not process the uploaded file. Please check the document or upload an unlocked copy and try again."
     else:
         return None, None, None, "Please upload a PDF resume or paste your resume text."
 
