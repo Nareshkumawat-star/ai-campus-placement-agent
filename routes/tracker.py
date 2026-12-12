@@ -1969,6 +1969,34 @@ def api_switch_drive_day_checklist_mode():
         return jsonify({"success": False, "error": "Internal error switching mode."}), 500
 
 
+@tracker_bp.route("/rejection-checkin", methods=["GET", "POST"])
+def rejection_checkin_view():
+    """Render optional, skippable constructive rejection reflection & campus support contacts."""
+    from utils.rejection_reflection_service import (
+        PRACTICE_RULES,
+        load_support_contacts,
+        recommend_practice_links,
+    )
+
+    support_info = load_support_contacts()
+    recommendations = []
+    submitted = False
+    if request.method == "POST":
+        went_well = request.form.get("went_well", "")
+        to_improve = request.form.get("to_improve", "")
+        next_step = request.form.get("next_step", "")
+        recommendations = recommend_practice_links(went_well, to_improve, next_step)
+        submitted = True
+
+    return render_template(
+        "rejection_checkin.html",
+        support_info=support_info,
+        practice_rules=PRACTICE_RULES,
+        recommendations=recommendations,
+        submitted=submitted,
+    )
+
+
 
 @tracker_bp.route("/applications/import/preview", methods=["POST"])
 def preview_application_import():
