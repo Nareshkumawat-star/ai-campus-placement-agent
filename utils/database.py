@@ -7,22 +7,39 @@ import secrets
 import time
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any, Union
-from db.connection import create_connection, get_connection, transaction
+from db.connection import (
+    configure_sqlite_connection,
+    create_connection,
+    get_connection,
+    is_postgres_connection,
+    transaction,
+)
 import config
 from config import Config
 
 logger = logging.getLogger(__name__)
 
-def get_db_connection() -> Any:
+
+def get_db_connection(db_path: Optional[str] = None) -> Any:
     """
-    Establishes and returns a connection to the configured database (SQLite by default,
-    or PostgreSQL when DATABASE_URL / POSTGRES_URL is set).
+    Establishes and returns a connection to the configured database (SQLite with WAL mode
+    and busy_timeout by default, or PostgreSQL when DATABASE_URL / POSTGRES_URL is set).
     """
-    return create_connection()
+    return create_connection(db_path)
+
+
+def _begin_immediate_if_sqlite(conn: Any) -> None:
+    """
+    Starts an immediate SQLite write transaction so concurrent writers wait on busy_timeout
+    instead of hitting SQLITE_BUSY_SNAPSHOT during read-then-write upgrades (#1492).
+    """
+    if not is_postgres_connection(conn) and not getattr(conn, "in_transaction", False):
+        conn.execute("BEGIN IMMEDIATE")
 
 def get_analysis_by_id(analysis_id: str) -> Optional[Dict[str, Any]]:
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             "SELECT * FROM analyses WHERE id = ?",
             (analysis_id,),
@@ -65,6 +82,7 @@ def update_analysis_section(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             "SELECT results_json FROM analyses WHERE id = ?",
             (analysis_id,),
@@ -1092,6 +1110,7 @@ def save_analysis(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -1271,6 +1290,7 @@ def get_student_versions(student_id: str, company_name: Optional[str] = None) ->
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         
@@ -1324,6 +1344,7 @@ def get_previous_analysis(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("PRAGMA table_info(analyses)")
@@ -1381,6 +1402,7 @@ def get_previous_analysis_for_target(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("PRAGMA table_info(analyses)")
@@ -1444,6 +1466,7 @@ def get_student_versions_for_target(
 
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("PRAGMA table_info(analyses)")
@@ -1568,6 +1591,7 @@ def create_interview_session(interview_id: str, analysis_id: str, questions_list
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO interviews (id, analysis_id, current_question_index, questions_json, answers_json, completed)
@@ -1608,6 +1632,7 @@ def update_interview_session(interview_id: str, current_question_index: int, ans
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         cursor.execute("""
             UPDATE interviews
@@ -1853,6 +1878,7 @@ def save_batch_comparison(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -2678,6 +2704,7 @@ def get_user_placement_history(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -3034,6 +3061,7 @@ def get_active_auth_session(session_id: str, token: str, user_id: str) -> Option
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             """
             SELECT id, user_id, client_label, created_at, last_seen_at
@@ -3551,6 +3579,7 @@ def save_calendar_event(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -3591,6 +3620,7 @@ def get_calendar_events(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         conditions = ["student_id = ?"]
@@ -3634,6 +3664,7 @@ def update_calendar_event(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -3668,6 +3699,7 @@ def delete_calendar_event(event_id: str, student_id: str) -> bool:
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute(
@@ -3724,6 +3756,7 @@ def get_company_checklist(student_id: str, company_name: str) -> Dict[str, Any]:
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         comp = (company_name or "Google").strip()
@@ -3795,6 +3828,7 @@ def save_company_checklist(student_id: str, company_name: str, checklist_data: D
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         comp = (company_name or "Google").strip()
@@ -3856,6 +3890,7 @@ def save_coding_submission(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -3912,6 +3947,7 @@ def get_coding_submissions(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         conditions = ["student_id = ?"]
@@ -4412,6 +4448,7 @@ def save_coding_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         p_id = str(problem_id).strip()
@@ -4446,6 +4483,7 @@ def remove_coding_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         p_id = str(problem_id).strip()
@@ -4473,6 +4511,7 @@ def get_coding_bookmarks(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4513,6 +4552,7 @@ def is_coding_bookmarked(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         p_id = str(problem_id).strip()
@@ -4552,6 +4592,7 @@ def save_interview_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4618,6 +4659,7 @@ def remove_interview_bookmark(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4648,6 +4690,7 @@ def get_interview_bookmarks(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4706,6 +4749,7 @@ def get_interview_bookmark_by_id(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4769,6 +4813,7 @@ def update_interview_bookmark_practice(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4802,6 +4847,7 @@ def reset_interview_bookmarks_practice(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4838,6 +4884,7 @@ def get_interview_bookmark_practice_stats(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4877,6 +4924,7 @@ def is_interview_bookmarked(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         q_id = str(question_id).strip()
@@ -4906,6 +4954,7 @@ def create_preparation_note(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         note_id = f"note-{uuid.uuid4().hex[:12]}"
@@ -4956,6 +5005,7 @@ def get_preparation_notes(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -4998,6 +5048,7 @@ def get_preparation_note_by_id(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -5027,6 +5078,7 @@ def update_preparation_note(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         valid_categories = ["Technical", "HR", "DSA", "Company Preparation"]
@@ -5059,6 +5111,7 @@ def delete_preparation_note(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
 
@@ -5084,6 +5137,7 @@ def get_note_category_counts(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
@@ -5181,6 +5235,7 @@ def get_analysis_annotation(
     """Fetch one annotation only when it belongs to the requesting user and analysis."""
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute(
             """
             SELECT id, analysis_id, student_id, annotation_type, section, content, created_at, updated_at
@@ -5548,6 +5603,7 @@ def get_saved_job_description_by_id(
     """Gets one saved job description only when it belongs to the student."""
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         row = conn.execute("""
             SELECT * FROM saved_job_descriptions
             WHERE id = ? AND student_id = ?
@@ -6335,6 +6391,7 @@ def record_preparation_activity(
     import datetime
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         act_type = (activity_type or "general_practice").strip().lower()
@@ -6474,6 +6531,7 @@ def get_student_streak(student_id: str) -> Dict[str, Any]:
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         return _recalculate_student_streak(cursor, effective_student_id)
@@ -6573,6 +6631,7 @@ def get_recent_preparation_activities(
     """
     conn = get_db_connection()
     try:
+        _begin_immediate_if_sqlite(conn)
         cursor = conn.cursor()
         effective_student_id = (student_id or "default_student").strip()
         cursor.execute("""
