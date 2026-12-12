@@ -884,6 +884,11 @@
                     <div id="resumeCharLimitWarning" class="alert alert-warning py-1 px-2 mt-1 small d-none rounded-2">
                       <i class="fa-solid fa-circle-exclamation me-1"></i> You have reached the recommended character limit for resume analysis. Extra content might be truncated.
                     </div>
+                    <div id="personalDetailsPreCheckBanner" class="alert alert-info border-info-subtle py-2 px-3 mt-2 small rounded-3 d-none" role="region" aria-label="Optional personal details check">
+                      <div class="fw-bold mb-1"><i class="fa-solid fa-user-shield me-1"></i> Optional Privacy Advice (Never Blocks Analysis)</div>
+                      <div id="personalDetailsPreCheckNote" class="text-muted mb-2"></div>
+                      <ul id="personalDetailsPreCheckList" class="list-unstyled mb-0 d-flex flex-column gap-1"></ul>
+                    </div>
                     <!-- Local Browser Storage Privacy Warning for Pasted Resume (#596) -->
                     <div id="resumeDraftPrivacyWarning" class="alert alert-light border border-secondary-subtle py-2 px-3 mt-2 small text-muted rounded-3 d-none">
                       <div class="d-flex align-items-center gap-2">
@@ -1964,6 +1969,71 @@
   </script>
   <script src="{{ url_for('static', filename='js/sw_update.js') }}"></script>
   {% include "_reading_comfort_panel.html" %}
+<script>
+  (function () {
+    const textarea = document.getElementById("resumeTextInput");
+    const banner = document.getElementById("personalDetailsPreCheckBanner");
+    const noteEl = document.getElementById("personalDetailsPreCheckNote");
+    const listEl = document.getElementById("personalDetailsPreCheckList");
+    if (!textarea || !banner || !listEl) return;
+
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    const dismissed = new Set();
+    let timer = null;
+
+    async function runCheck() {
+      const text = textarea.value || "";
+      if (!text.trim()) {
+        banner.classList.add("d-none");
+        return;
+      }
+      try {
+        const res = await fetch("/api/resume/personal-details-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+          body: JSON.stringify({ resume_text: text }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const activeFlags = (data.flags || []).filter((f) => !dismissed.has(f.id));
+        if (!activeFlags.length) {
+          banner.classList.add("d-none");
+          return;
+        }
+        if (noteEl) noteEl.textContent = data.conventions_note || "";
+        listEl.innerHTML = "";
+        activeFlags.forEach((flag) => {
+          const li = document.createElement("li");
+          li.className = "d-flex justify-content-between align-items-start gap-2 bg-white p-2 rounded border";
+          const txt = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = `${flag.label} (${flag.location}): `;
+          const desc = document.createElement("span");
+          desc.textContent = flag.why_left_out;
+          txt.append(title, desc);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 flex-shrink-0";
+          btn.textContent = "Dismiss";
+          btn.addEventListener("click", () => {
+            dismissed.add(flag.id);
+            li.remove();
+            if (!listEl.children.length) banner.classList.add("d-none");
+          });
+          li.append(txt, btn);
+          listEl.appendChild(li);
+        });
+        banner.classList.remove("d-none");
+      } catch {}
+    }
+
+    textarea.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(runCheck, 400);
+    });
+  })();
+</script>
 </body>
 
 </html>

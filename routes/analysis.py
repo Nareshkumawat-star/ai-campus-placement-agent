@@ -1970,6 +1970,26 @@ def dashboard(analysis_id: str) -> str:
             "total_keywords": 0,
         }
 
+    try:
+        from utils.personal_details_advisor import detect_unnecessary_personal_details
+        has_img = False
+        if isinstance(format_compatibility, dict):
+            has_img = bool((format_compatibility.get("embedded_images") or {}).get("detected"))
+        personal_details_advice = detect_unnecessary_personal_details(
+            (keyword_highlighter or {}).get("raw_resume_text", ""),
+            has_embedded_photo=has_img,
+        )
+    except Exception as pda_err:
+        logger.warning(f"Error running personal details advisor: {pda_err}")
+        personal_details_advice = {
+            "has_flags": False,
+            "flag_count": 0,
+            "flags": [],
+            "advisory_only": True,
+            "blocks_analysis": False,
+            "conventions_note": "",
+        }
+
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
     try:
         aptitude_summary = get_student_aptitude_summary(student_id)
@@ -2218,7 +2238,8 @@ def dashboard(analysis_id: str) -> str:
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        personal_details_advice=personal_details_advice,
     )
 
     return jsonify({
@@ -6261,6 +6282,17 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/resume/personal-details-check", methods=["POST"])
+def api_check_personal_details():
+    """Return non-blocking, dismissible advice on unnecessary personal details."""
+    from utils.personal_details_advisor import detect_unnecessary_personal_details
+
+    payload = request.get_json(silent=True) or {}
+    resume_text = payload.get("resume_text") or ""
+    result = detect_unnecessary_personal_details(resume_text)
+    return jsonify({"success": True, **result}), 200
 
 
 
