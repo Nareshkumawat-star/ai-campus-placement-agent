@@ -130,6 +130,7 @@ Before submitting code changes or exploring new features, contributors are stron
    # Run pre-flight diagnostic validators
    python utils/ci_pipeline_validator.py
    python utils/deployment_check.py
+   python scripts/validate_api_doc_examples.py
 
    # Optimize newly added static images (WebP + responsive srcset) and check 100 KB budget
    python scripts/optimize_images.py
@@ -507,6 +508,8 @@ Use the Blueprint decorator for your area (e.g. `@interview_bp.route("/path")` r
 ## Contributing Company Interview Preparation Guides
 
 We welcome contributions of new company interview guides, hiring process breakdowns, commonly asked questions, and verified campus recruitment criteria.
+
+> **No Code Changes Required:** For a step-by-step walkthrough with copy-pasteable example entries, source expectations, and validation commands, see [docs/CONTRIBUTING_COMPANY_GUIDE.md](docs/CONTRIBUTING_COMPANY_GUIDE.md).
 
 ### Company Data Locations
 
