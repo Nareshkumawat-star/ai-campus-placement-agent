@@ -8253,6 +8253,62 @@
     }
     });
   </script>
+  <!-- Print Lifecycle Handler: Expand Details & Force Light Theme Before Print (#1498) -->
+  <script>
+    (function () {
+      var prevThemeAttr = null;
+      var openedDetails = [];
+
+      function prepareDashboardForPrint() {
+        try {
+          var root = document.documentElement;
+          if (root && root.getAttribute("data-bs-theme") === "dark") {
+            prevThemeAttr = "dark";
+            root.setAttribute("data-bs-theme", "light");
+            if (typeof window.CustomEvent === "function") {
+              window.dispatchEvent(
+                new window.CustomEvent("themechange", {
+                  detail: { theme: "light", preference: "light", printing: true }
+                })
+              );
+            }
+          }
+
+          openedDetails = [];
+          document.querySelectorAll("details:not([open])").forEach(function (el) {
+            if (!el.querySelector("form")) {
+              el.setAttribute("open", "");
+              openedDetails.push(el);
+            }
+          });
+        } catch (e) { }
+      }
+
+      function restoreDashboardAfterPrint() {
+        try {
+          if (prevThemeAttr === "dark" && document.documentElement) {
+            document.documentElement.setAttribute("data-bs-theme", "dark");
+            if (typeof window.CustomEvent === "function") {
+              window.dispatchEvent(
+                new window.CustomEvent("themechange", {
+                  detail: { theme: "dark", preference: "dark" }
+                })
+              );
+            }
+          }
+          prevThemeAttr = null;
+
+          openedDetails.forEach(function (el) {
+            el.removeAttribute("open");
+          });
+          openedDetails = [];
+        } catch (e) { }
+      }
+
+      window.addEventListener("beforeprint", prepareDashboardForPrint);
+      window.addEventListener("afterprint", restoreDashboardAfterPrint);
+    })();
+  </script>
   <!-- PWA Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
