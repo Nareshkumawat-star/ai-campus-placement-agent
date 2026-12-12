@@ -591,7 +591,13 @@ To prevent application crashes, denial-of-service, blank analyses, and confusing
 ```env
 # Maximum allowed resume upload file size in megabytes (default: 5 MB)
 MAX_UPLOAD_SIZE_MB=5
+
+# Number of days to keep files in uploads/ and reports/ unless tied to recent sessions (#1503)
+FILE_RETENTION_DAYS=7
+UPLOAD_RETENTION_DAYS=7
+REPORT_RETENTION_DAYS=7
 ```
+> **Privacy & File Retention**: `utils/cleanup.py` removes expired artifacts from `uploads/` and `reports/` after `FILE_RETENTION_DAYS` (default `7` days) while preserving files associated with recent analyses or active interview sessions. Set `FILE_RETENTION_DAYS=0` to disable automatic age-based removal.
 
 ## Scanned & Image-Only PDF Detection
 
