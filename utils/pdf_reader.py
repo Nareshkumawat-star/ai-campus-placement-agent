@@ -12,8 +12,7 @@ import os
 import re
 import time
 from typing import List, Optional, Tuple, Union, Dict, Any
-from PyPDF2 import PdfReader
-from PyPDF2.errors import PdfReadError
+from utils.lazy_loader import lazy_import
 import config
 from utils.format_checker import (
     check_pdf_format_compatibility,
@@ -71,6 +70,8 @@ def extract_text_from_pdf_bytes(file_bytes: bytes) -> str:
         raise ResumeExtractionError(
             "The uploaded file is not a valid PDF document. Please upload a genuine PDF resume (.pdf)."
         )
+    PdfReader = lazy_import("PyPDF2", "PdfReader")
+    PdfReadError = lazy_import("PyPDF2.errors", "PdfReadError")
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
     except PdfReadError as exc:
@@ -409,6 +410,8 @@ def extract_text_from_pdf(pdf_path: str) -> str:
 
     text_content = ""
     min_chars = getattr(config, "MIN_PDF_TEXT_CHARS", getattr(config, "MIN_PDF_EXTRACTED_CHARS", MIN_PDF_EXTRACTED_CHARS))
+    PdfReader = lazy_import("PyPDF2", "PdfReader")
+    PdfReadError = lazy_import("PyPDF2.errors", "PdfReadError")
     try:
         logger.info(f"Initiating text extraction from PDF: {pdf_path}")
         reader = PdfReader(pdf_path)
