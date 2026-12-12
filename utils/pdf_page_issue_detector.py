@@ -200,6 +200,9 @@ def analyze_pdf_page_issues(file_input: Union[str, bytes, io.BytesIO, Path]) -> 
         else:
             return _empty_page_report("Unsupported input type.")
 
+        if getattr(reader, "is_encrypted", False):
+            return _empty_page_report("This PDF is password-protected. Please upload an unlocked copy.")
+
         total_pages = len(reader.pages)
         if total_pages == 0:
             return _empty_page_report("PDF has 0 pages.")
