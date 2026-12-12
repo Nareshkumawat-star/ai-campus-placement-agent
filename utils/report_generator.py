@@ -2,27 +2,38 @@ import os
 import html
 import logging
 from typing import Any, Optional, Dict, List
-from reportlab.lib.pagesizes import letter
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.platypus import (
-    KeepTogether,
-    PageBreak,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
+from utils.lazy_loader import lazy_import
 from utils.output_localization import (
     DEFAULT_OUTPUT_LOCALE,
     output_text,
     resolve_output_locale,
 )
-from utils.analysis_export_service import normalize_report_customization
-from utils.pdf_accessibility import AccessibleDocTemplate
+
+_LAZY_REPORT_ATTRS = {
+    "normalize_report_customization": ("utils.analysis_export_service", "normalize_report_customization"),
+    "letter": ("reportlab.lib.pagesizes", "letter"),
+    "colors": ("reportlab.lib", "colors"),
+    "TA_CENTER": ("reportlab.lib.enums", "TA_CENTER"),
+    "ParagraphStyle": ("reportlab.lib.styles", "ParagraphStyle"),
+    "getSampleStyleSheet": ("reportlab.lib.styles", "getSampleStyleSheet"),
+    "KeepTogether": ("reportlab.platypus", "KeepTogether"),
+    "PageBreak": ("reportlab.platypus", "PageBreak"),
+    "Paragraph": ("reportlab.platypus", "Paragraph"),
+    "SimpleDocTemplate": ("reportlab.platypus", "SimpleDocTemplate"),
+    "Spacer": ("reportlab.platypus", "Spacer"),
+    "Table": ("reportlab.platypus", "Table"),
+    "TableStyle": ("reportlab.platypus", "TableStyle"),
+    "AccessibleDocTemplate": ("utils.pdf_accessibility", "AccessibleDocTemplate"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_REPORT_ATTRS:
+        mod_path, attr = _LAZY_REPORT_ATTRS[name]
+        obj = lazy_import(mod_path, attr)
+        globals()[name] = obj
+        return obj
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 logger = logging.getLogger(__name__)
 
