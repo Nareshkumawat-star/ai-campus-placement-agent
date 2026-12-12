@@ -247,6 +247,8 @@ AI-Campus-Placement-Agent/
 
 ## Prerequisites & Step-by-Step Setup Guide
 
+> **Fastest Option — One-Click Cloud Setup:** Open this repository in [GitHub Codespaces or a VS Code Dev Container](docs/CODESPACES_SETUP.md) (Python 3.11, dependencies, port `5000` forwarding, and tests configured automatically).
+
 Follow this guide to get the application running locally on your workstation.
 
 ### Prerequisites
