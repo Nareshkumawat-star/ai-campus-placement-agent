@@ -1421,6 +1421,16 @@
                 </button>
               </div>
 
+              <!-- Force Fresh Analysis Option (#1500) -->
+              <div class="mb-3 px-1">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" value="true" id="forceRefreshCheckbox" name="force_refresh">
+                  <label class="form-check-label small text-secondary" for="forceRefreshCheckbox">
+                    Force fresh AI analysis (bypass cached result for identical inputs)
+                  </label>
+                </div>
+              </div>
+
               <!-- Action Buttons: Analyze Readiness & Clear All -->
               <div class="d-flex flex-column flex-sm-row gap-2 mt-3">
                 <button type="submit" id="btnSubmitAnalysis"

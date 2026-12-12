@@ -625,12 +625,15 @@ def analyze():
                 }), 200
             return redirect(redirect_url)
 
-        # Check input hash caching (#296)
+        # Check input hash caching (#296, #1500)
         force_rerun = (
             request.form.get("rerun") in ("true", "1", "yes", "on") or
             request.args.get("rerun") in ("true", "1", "yes", "on") or
             request.form.get("force_rerun") in ("true", "1", "yes", "on") or
             request.args.get("force_rerun") in ("true", "1", "yes", "on") or
+            request.form.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.args.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
         input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)
@@ -962,12 +965,15 @@ def start_analysis_async():
                 }), 200
             return redirect(url_for("resume_review_by_uuid", file_uuid=file_uuid))
 
-        # Check input hash caching (#296)
+        # Check input hash caching (#296, #1500)
         force_rerun = (
             request.form.get("rerun") in ("true", "1", "yes", "on") or
             request.args.get("rerun") in ("true", "1", "yes", "on") or
             request.form.get("force_rerun") in ("true", "1", "yes", "on") or
             request.args.get("force_rerun") in ("true", "1", "yes", "on") or
+            request.form.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.args.get("force_refresh") in ("true", "1", "yes", "on") or
+            request.form.get("force") in ("true", "1", "yes", "on") or
             request.args.get("force") in ("true", "1", "yes", "on")
         )
         input_hash = compute_analysis_hash(extracted_resume_text, job_description, selected_company)

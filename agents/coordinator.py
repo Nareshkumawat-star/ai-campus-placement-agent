@@ -135,7 +135,7 @@ Candidate Resume Text:
     def __init__(self, model_name: Optional[str] = None):
         self.model_name = model_name or getattr(Config, "GEMINI_MODEL", "gemini-2.5-flash")
 
-    def _build_coordinator_prompt(
+    def analyze(
         self,
         resume_text: str,
         job_description: str = "",
