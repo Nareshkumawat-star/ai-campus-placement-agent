@@ -4074,12 +4074,12 @@ function initMockInterview() {
     // Persist draft immediately before accidental page unload or reload
     window.addEventListener("beforeunload", saveCurrentDraft);
 
-    // Start elapsed timer at first keystroke and support Ctrl/Cmd+Enter submit (#475, #1496)
+    // Enter sends (Shift+Enter inserts newline); Ctrl/Cmd + Enter also sends (#475, #1494)
     answerInput.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         const trimmed = (answerInput.value || "").trim();
-        if (trimmed.length > 0) {
+        if (trimmed.length > 0 && (!submitBtn || !submitBtn.disabled)) {
           chatForm.requestSubmit();
         }
         return;
@@ -4587,6 +4587,17 @@ function initMockInterview() {
     }
   });
 
+  let chatAnnouncerTimeout = null;
+  function announceToScreenReader(message) {
+    const announcer = document.getElementById("interviewLiveAnnouncer");
+    if (!announcer || !message) return;
+    if (chatAnnouncerTimeout) clearTimeout(chatAnnouncerTimeout);
+    announcer.textContent = "";
+    chatAnnouncerTimeout = setTimeout(() => {
+      announcer.textContent = message;
+    }, 30);
+  }
+
   function appendChatBubble(text, sender) {
     const bubble = document.createElement("div");
     bubble.className = `chat-bubble chat-bubble-${sender} fade-in`;
@@ -4595,14 +4606,13 @@ function initMockInterview() {
     chatContainer.appendChild(bubble);
     chatContainer.scrollTop = chatContainer.scrollHeight;
 
-    // Announce to screen readers via live region
-    const announcer = document.getElementById("interviewLiveAnnouncer");
-    if (announcer) {
-      const tempDiv = document.createElement("div");
-      tempDiv.innerHTML = text;
-      const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/\s+/g, " ").trim();
-      const prefix = sender === "user" ? "Your answer submitted: " : (sender === "question" ? "New question: " : "Agent feedback: ");
-      announcer.textContent = prefix + plainText;
+    // Announce new interviewer messages, questions, and feedback via external aria-live region (#1494)
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = text;
+    const plainText = (tempDiv.textContent || tempDiv.innerText || "").replace(/\s+/g, " ").trim();
+    if (sender !== "user" && plainText) {
+      const prefix = sender === "question" ? "New question: " : "Agent feedback: ";
+      announceToScreenReader(prefix + plainText);
     }
 
     return bubble;
@@ -4612,6 +4622,13 @@ function initMockInterview() {
     answerInput.disabled = disableAll;
     submitBtn.disabled = disableAll;
     submitBtn.innerHTML = "Submit Answer";
+    if (!disableAll) {
+      try {
+        answerInput.focus({ preventScroll: true });
+      } catch (e) {
+        answerInput.focus();
+      }
+    }
   }
 
   function renderEvaluationDetails(evaluation, totalAnswered) {
