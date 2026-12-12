@@ -226,3 +226,15 @@ Copy this template when adding a new `prompts/<name>.txt` file:
 - **Input Fields:** `company_name`, `target_role`, `job_description`, `resume_text`
 - **Expected Output Schema:** JSON object with `strengths`, `weaknesses`, `grammar_suggestions`, `formatting_suggestions`, `summary`.
 - **Known Failure Modes:** Overly generic `summary` when `job_description` is empty.
+
+---
+
+## Inline Code Prompts (`agents/*.py`)
+
+### `CoordinatorAgent._build_coordinator_prompt`
+- **File:** `agents/coordinator.py`
+- **Version:** `Config.PROMPT_VERSION` (default `2026.12.1`)
+- **Purpose:** Builds the structured multi-agent placement evaluation prompt used by `CoordinatorAgent.run()` when executing cached/versioned Gemini evaluations.
+- **Input Fields:** `resume_text` (truncated to 8,000 chars), `selected_options` (`company_name`, `target_role`, `job_description` truncated to 4,000 chars)
+- **Expected Output Schema:** Structured JSON dictionary matching the coordinator placement analysis schema, tagged with `Config.PROMPT_VERSION`.
+- **Known Failure Modes:** Non-dictionary model response raises `ValueError`; long inputs beyond 4,000/8,000 chars are truncated prior to prompt construction.
