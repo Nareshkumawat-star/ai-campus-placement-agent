@@ -349,6 +349,7 @@ def index() -> str:
         saved_job_descriptions=get_saved_job_descriptions(student_id) if student_id else [],
         stored_resumes=stored_resumes,
         jd_max_chars=JOB_DESCRIPTION_MAX_CHARS,
+        prefill_job_description=(request.args.get("job_description") or "")[:JOB_DESCRIPTION_MAX_CHARS],
         walkthrough_steps=WALKTHROUGH_STEPS_CATALOG,
         walkthrough_dismissed=bool(flask_session.get("walkthrough_dismissed", False))
     )
@@ -387,29 +388,29 @@ def terms_of_service():
     )
 
 
-@analysis_bp.route("/.well-known/security.txt", methods=["GET"], endpoint="security_txt")
-def security_txt_endpoint():
+def _check_resume_language_gate(req, resume_text: str) -> Optional[Dict[str, Any]]:
     """
-    Serves the RFC 9116 security.txt metadata file for vulnerability researchers (#1141).
+    Run offline language/script check before analysis starts (#1238).
+    Returns a transient warning payload if most of the text is non-English and
+    the student has not confirmed continuing. Never persists language externally.
     """
-    from utils.security_txt import render_security_txt
+    confirmed = (
+        req.form.get("confirm_non_english") in ("1", "true", "yes", "on")
+        or req.form.get("language_confirmed") in ("1", "true", "yes", "on")
+    )
+    if confirmed:
+        return None
+    from utils.resume_language_detector import assess_resume_language
 
-    content = render_security_txt(app_config=current_app.config)
-    resp = Response(content, status=200, mimetype="text/plain; charset=utf-8")
-    resp.headers["Cache-Control"] = "public, max-age=3600"
-    return resp
-
-
-@analysis_bp.route("/security", methods=["GET"], endpoint="security_policy")
-@analysis_bp.route("/vulnerability-disclosure", methods=["GET"], endpoint="security_policy")
-def security_policy():
-    """
-    Renders the public vulnerability disclosure policy page linked from app footers (#1141).
-    """
-    from utils.security_txt import get_disclosure_policy_context
-
-    context = get_disclosure_policy_context(app_config=current_app.config)
-    return render_template("security_policy.html", **context)
+    assessment = assess_resume_language(resume_text)
+    if not assessment.get("requires_confirmation"):
+        return None
+    return {
+        "detected_language": assessment.get("detected_language", "Non-English"),
+        "non_english_ratio": assessment.get("non_english_ratio", 0.0),
+        "message": assessment.get("message", ""),
+        "recommendation": assessment.get("recommendation", ""),
+    }
 
 
 @analysis_bp.route("/analyze", methods=["POST"])
@@ -435,6 +436,18 @@ def analyze():
             if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return jsonify({"success": False, "error": validation_error}), 400
             flash(validation_error, "error")
+            return redirect(url_for("index"))
+
+        language_warning = _check_resume_language_gate(request, extracted_resume_text)
+        if language_warning:
+            if request.args.get("async") == "true" or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({
+                    "success": False,
+                    "requires_language_confirmation": True,
+                    "error": language_warning["message"],
+                    "language_warning": language_warning,
+                }), 409
+            flash(f"{language_warning['message']} {language_warning['recommendation']}", "warning")
             return redirect(url_for("index"))
 
         # Enforce per-session AI quota & global daily cap (never blocks rule-based features)
@@ -694,8 +707,17 @@ def analyze():
 
         if isinstance(analysis_payload, dict):
             analysis_payload["extracted_resume_text"] = extracted_resume_text
+            if (request.form.get("is_ocr_based") or "").strip().lower() in ("1", "true", "yes"):
+                from utils.pdf_reader import OCR_QUALITY_WARNING
+                analysis_payload["is_ocr_based"] = True
+                analysis_payload["ocr_quality_warning"] = OCR_QUALITY_WARNING
             if format_compatibility:
                 analysis_payload["format_compatibility"] = format_compatibility
+            try:
+                from utils.contact_audit_service import audit_contact_details
+                analysis_payload["contact_audit"] = audit_contact_details(extracted_resume_text)
+            except Exception as contact_err:
+                logger.warning(f"Non-blocking contact audit error: {contact_err}")
             if pdf_metadata_hygiene:
                 analysis_payload["pdf_metadata_hygiene"] = pdf_metadata_hygiene
             if pdf_link_audit:
@@ -809,6 +831,15 @@ def start_analysis_async():
         extracted_resume_text, resume_filename, file_uuid, validation_error = _extract_and_validate_resume(request)
         if validation_error:
             return jsonify({"success": False, "error": validation_error}), 400
+
+        language_warning = _check_resume_language_gate(request, extracted_resume_text)
+        if language_warning:
+            return jsonify({
+                "success": False,
+                "requires_language_confirmation": True,
+                "error": language_warning["message"],
+                "language_warning": language_warning,
+            }), 409
 
         # Enforce per-session AI quota & global daily cap
         from utils.ai_quota_service import ai_quota_manager, get_flask_quota_session_id
@@ -1968,6 +1999,39 @@ def dashboard(analysis_id: str) -> str:
             "matched_count": 0,
             "missing_count": 0,
             "total_keywords": 0,
+            "highlight_counts": {"skill": 0, "number": 0, "verb": 0},
+        }
+
+    try:
+        from utils.project_rubric_scorer import evaluate_projects_from_analysis
+        project_rubric_report = evaluate_projects_from_analysis(
+            analysis_record,
+            resume_text=(keyword_highlighter or {}).get("raw_resume_text", ""),
+        )
+    except Exception as pr_err:
+        logger.warning(f"Error scoring resume projects with rubric: {pr_err}")
+        project_rubric_report = {
+            "has_projects": False,
+            "project_count": 0,
+            "average_score": 0,
+            "max_score": 100,
+            "projects": [],
+            "empty_message": "No projects were detected in your resume. Add 1-2 projects with the problem solved, tech stack, your contribution, a measurable result, and a code/demo link.",
+        }
+
+    try:
+        from utils.chat_summary_service import build_chat_summary
+        chat_summary = build_chat_summary(analysis_record)
+    except Exception as cs_err:
+        logger.warning(f"Error building chat summary: {cs_err}")
+        chat_summary = {
+            "summary_text": "",
+            "ats_score": 0,
+            "company_name": analysis_record.get("company_name", "Target Role"),
+            "strengths": [],
+            "top_fixes": [],
+            "includes_name": False,
+            "excludes_contact_and_resume": True,
         }
 
     # Prepare Aptitude Readiness & Weak Topics Summary (#426)
@@ -2141,25 +2205,22 @@ def dashboard(analysis_id: str) -> str:
             "accessible_summary": "Skill category breakdown unavailable.",
         }
 
-    # Prepare Job-Specific Resume Tailoring Checklist (#1225)
-    try:
-        from utils.tailoring_checklist_service import build_tailoring_checklist_for_analysis
-        tailoring_checklist = build_tailoring_checklist_for_analysis(analysis_record)
-    except Exception as tc_err:
-        logger.warning(f"Error building tailoring checklist for dashboard: {tc_err}")
-        tailoring_checklist = {
-            "has_checklist": False,
-            "total_items": 0,
-            "completed_count": 0,
-            "completion_percentage": 0,
-            "matched_keywords": [],
-            "missing_keywords": [],
-            "items": [],
-            "resume_text": "",
-        }
+    roadmap_reschedule = None
+    if isinstance(analysis_record.get("results"), dict):
+        roadmap_reschedule = analysis_record["results"].get("roadmap_reschedule")
+
+    from utils.comparison_state_helper import classify_comparison_state
+    _jm = (analysis_record.get("results") or {}).get("job_match") or {}
+    _matched_skills = _jm.get("matching_skills") or _jm.get("matched_skills") or []
+    comparison_state = classify_comparison_state(
+        resume_text=analysis_record.get("resume_text"),
+        job_description=analysis_record.get("job_description"),
+        matched_count=len(_matched_skills) if isinstance(_matched_skills, list) else None,
+    )
 
     return render_template(
         "dashboard.html",
+        comparison_state=comparison_state,
         verified_skill_lookup=verified_skill_lookup,
         get_verified_badge=get_verified_badge,
         portfolio_recommendations=portfolio_recommendations,
@@ -2218,7 +2279,8 @@ def dashboard(analysis_id: str) -> str:
         skill_radar=skill_radar,
         skill_radar_json=json.dumps(skill_radar),
         tailoring_checklist=tailoring_checklist,
-        tailoring_checklist_json=json.dumps(tailoring_checklist)
+        tailoring_checklist_json=json.dumps(tailoring_checklist),
+        project_rubric_report=project_rubric_report,
     )
 
     return jsonify({
@@ -2689,6 +2751,173 @@ def api_generate_custom_analysis_roadmap(analysis_id: str):
                 cr["status"] = u_prog.get(cr["id"], "not_started")
 
     return jsonify(roadmap_data), 200
+
+
+@analysis_bp.route("/api/roadmap/task-progress", methods=["POST"])
+def api_save_roadmap_task_progress():
+    """Saves roadmap task progress with role-level or company-specific context."""
+    from utils.roadmap_progress_service import save_roadmap_task_progress
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    task_key = (payload.get("task_key") or "").strip()
+    status = (payload.get("status") or "not_started").strip()
+    scope = (payload.get("scope") or "role").strip()
+    target_role = (payload.get("target_role") or "").strip()
+    company_name = (payload.get("company_name") or "").strip()
+    skip_reason = (payload.get("skip_reason") or "").strip()
+
+    if not task_key:
+        return jsonify({"success": False, "error": "task_key is required."}), 400
+
+    try:
+        record = save_roadmap_task_progress(
+            student_id=student_id,
+            task_key=task_key,
+            status=status,
+            scope=scope,
+            target_role=target_role,
+            company_name=company_name,
+            skip_reason=skip_reason,
+        )
+        return jsonify({"success": True, "progress": record}), 200
+    except ValueError as ve:
+        return jsonify({"success": False, "error": str(ve)}), 400
+
+
+@analysis_bp.route("/api/roadmap/switch-company", methods=["POST"])
+def api_switch_roadmap_company():
+    """
+    Resolves roadmap progress when switching target companies:
+    preserves shared role-level tasks while keeping company-specific tasks distinct.
+    """
+    from utils.roadmap_progress_service import resolve_roadmap_progress_for_company
+
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    payload = request.get_json(silent=True) or {}
+    target_role = (payload.get("target_role") or "").strip()
+    new_company = (payload.get("company_name") or payload.get("new_company") or "").strip()
+    tasks = payload.get("tasks") or []
+
+    if not isinstance(tasks, list):
+        return jsonify({"success": False, "error": "tasks must be a list."}), 400
+
+    result = resolve_roadmap_progress_for_company(
+        student_id=student_id,
+        target_role=target_role,
+        new_company=new_company,
+        tasks=tasks,
+    )
+    return jsonify({"success": True, **result}), 200
+
+
+def _collect_missing_skills_for_roadmap(results: Dict[str, Any]) -> List[Any]:
+    job_match = results.get("job_match") or results.get("job_compatibility") or {}
+    missing_skills: List[Any] = []
+    raw_missing = job_match.get("missing_skills") or []
+    if isinstance(raw_missing, list):
+        missing_skills.extend(raw_missing)
+    elif isinstance(raw_missing, str) and raw_missing.strip():
+        missing_skills.extend([s.strip() for s in raw_missing.split(",") if s.strip()])
+
+    if results.get("skill_gap") and isinstance(results["skill_gap"], list):
+        for sg in results["skill_gap"]:
+            if isinstance(sg, dict):
+                skill_name = sg.get("skill") or sg.get("missing_skill")
+                if skill_name:
+                    missing_skills.append({
+                        "skill": skill_name,
+                        "importance": sg.get("importance") or sg.get("priority", "Medium"),
+                        "difficulty": sg.get("difficulty", "Medium"),
+                    })
+            elif isinstance(sg, str) and sg.strip():
+                missing_skills.append(sg.strip())
+    return missing_skills
+
+
+@analysis_bp.route("/api/analysis/<analysis_id>/roadmap/reschedule", methods=["POST"])
+def api_reschedule_analysis_roadmap(analysis_id: str):
+    """
+    Deterministically adjusts a student's 6-week roadmap when they fall behind
+    (weeks lost or reduced hours per week) without calling any AI service (#1237).
+    Preserves the original roadmap and returns a structured change log.
+    """
+    from utils.roadmap_rescheduler import extract_skill_priorities, reschedule_roadmap
+    from utils.database import update_analysis_section
+
+    analysis_record = get_analysis(analysis_id)
+    if not analysis_record or not _is_student_authorized(analysis_record):
+        return jsonify({"status": "error", "success": False, "error": "Analysis not found or access denied."}), 404
+
+    payload = request.get_json(silent=True) or request.form or {}
+    results = analysis_record.get("results") or {}
+
+    if str(payload.get("reset", "")).lower() in ("1", "true", "yes"):
+        try:
+            update_analysis_section(analysis_id, "roadmap_reschedule", None, "learning_roadmap")
+        except Exception as db_err:
+            logger.warning(f"Failed clearing roadmap_reschedule for {analysis_id}: {db_err}")
+        return jsonify({"success": True, "reset": True}), 200
+
+    try:
+        weeks_lost = max(0, int(payload.get("weeks_lost", 0)))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "weeks_lost must be a non-negative integer."}), 400
+
+    raw_hours = payload.get("available_hours_per_week")
+    available_hours: Optional[float] = None
+    if raw_hours is not None and str(raw_hours).strip() != "":
+        try:
+            available_hours = float(raw_hours)
+            if available_hours < 0:
+                return jsonify({"success": False, "error": "available_hours_per_week cannot be negative."}), 400
+        except (ValueError, TypeError):
+            return jsonify({"success": False, "error": "available_hours_per_week must be numeric."}), 400
+
+    completed_weeks = payload.get("completed_weeks") or []
+    if isinstance(completed_weeks, str):
+        completed_weeks = [int(x) for x in completed_weeks.split(",") if x.strip().isdigit()]
+
+    missing_skills = _collect_missing_skills_for_roadmap(results)
+    high_skills, skill_priorities = extract_skill_priorities(results)
+    target_role = analysis_record.get("target_role") or "Target Role"
+
+    baseline_roadmap = generate_learning_roadmap(
+        missing_skills=missing_skills,
+        weeks=6,
+        hours_per_week=10,
+        target_role=target_role,
+    )
+    original_plan = baseline_roadmap.get("plan") or results.get("learning_roadmap") or []
+    if not original_plan and isinstance(results.get("learning_roadmap"), list):
+        original_plan = results["learning_roadmap"]
+
+    rescheduled = reschedule_roadmap(
+        original_plan,
+        weeks_lost=weeks_lost,
+        available_hours_per_week=available_hours,
+        completed_week_numbers=completed_weeks,
+        high_priority_skills=high_skills,
+        skill_priorities=skill_priorities,
+    )
+
+    try:
+        update_analysis_section(
+            analysis_id,
+            "roadmap_reschedule",
+            rescheduled,
+            "learning_roadmap",
+        )
+    except Exception as db_err:
+        logger.warning(f"Could not persist roadmap_reschedule for {analysis_id}: {db_err}")
+
+    return jsonify(rescheduled), 200
 
 
 # ---------------------------------------------------------------------------
@@ -4370,6 +4599,70 @@ def api_student_progress(student_id: str):
     except Exception as e:
         logger.error(f"Error fetching progress for student {student_id}: {str(e)}")
         return jsonify({"status": "error", "message": str(e)}), 500
+
+
+@analysis_bp.route("/compare-analyses", methods=["GET", "POST"])
+def compare_saved_analyses_view():
+    """
+    Allows students to select any two saved analyses and compare their scores
+    and relevant sections side by side, warning if target roles or companies differ.
+    """
+    student_id, auth_response = _require_authenticated_student()
+    if auth_response:
+        return auth_response
+
+    saved_analyses = get_analyses_history(student_id=student_id) or []
+    id_a = (request.values.get("analysis_a") or "").strip()
+    id_b = (request.values.get("analysis_b") or "").strip()
+
+    rec_a = None
+    rec_b = None
+    diff = None
+    mismatch_warnings = []
+    error_message = None
+
+    if id_a and id_b:
+        if id_a == id_b:
+            error_message = "Please select two different saved analyses to compare."
+        else:
+            rec_a = get_analysis(id_a)
+            rec_b = get_analysis(id_b)
+            if (
+                not rec_a
+                or not rec_b
+                or not _is_student_authorized(rec_a)
+                or not _is_student_authorized(rec_b)
+            ):
+                error_message = "One or both selected analyses could not be found."
+                rec_a = None
+                rec_b = None
+            else:
+                diff = generate_side_by_side_diff(rec_a, rec_b)
+                role_a = (rec_a.get("target_role") or rec_a.get("role") or "").strip()
+                role_b = (rec_b.get("target_role") or rec_b.get("role") or "").strip()
+                comp_a = (rec_a.get("company_name") or rec_a.get("target_company") or "").strip()
+                comp_b = (rec_b.get("company_name") or rec_b.get("target_company") or "").strip()
+
+                if role_a.lower() != role_b.lower():
+                    mismatch_warnings.append(
+                        f"Different target roles: '{role_a or 'Unspecified'}' vs '{role_b or 'Unspecified'}'."
+                    )
+                if comp_a.lower() != comp_b.lower():
+                    mismatch_warnings.append(
+                        f"Different target companies: '{comp_a or 'Unspecified'}' vs '{comp_b or 'Unspecified'}'."
+                    )
+
+    return render_template(
+        "compare_analyses.html",
+        saved_analyses=saved_analyses,
+        selected_a=id_a,
+        selected_b=id_b,
+        rec_a=rec_a,
+        rec_b=rec_b,
+        diff=diff,
+        mismatch_warnings=mismatch_warnings,
+        error_message=error_message,
+    )
 
 
 @analysis_bp.route("/api/progress/diff/<id_a>/<id_b>", methods=["GET"])
@@ -6261,6 +6554,30 @@ def api_download_project_readme():
     response.headers["Content-Type"] = "text/markdown; charset=utf-8"
     response.headers["Content-Disposition"] = 'attachment; filename="README.md"'
     return response
+
+
+@analysis_bp.route("/api/session/extend", methods=["POST"])
+def api_extend_session():
+    """Extends the active session inactivity timer (#1386)."""
+    from utils.session_privacy_cleaner import extend_session
+
+    ts = extend_session(flask_session)
+    return jsonify({
+        "success": True,
+        "last_activity": ts,
+        "timeout_seconds": current_app.config.get("SESSION_TIMEOUT_SECONDS", getattr(config, "SESSION_TIMEOUT_SECONDS", 1800)),
+        "warning_seconds": current_app.config.get("SESSION_WARNING_SECONDS", getattr(config, "SESSION_WARNING_SECONDS", 120)),
+    }), 200
+
+
+@analysis_bp.route("/api/session/clear-now", methods=["POST"])
+def api_clear_session_now():
+    """Immediately clears uploaded text, results, notes, and temp files (#1386)."""
+    from utils.session_privacy_cleaner import clear_session_data
+
+    res = clear_session_data(flask_session)
+    return jsonify({"success": True, **res}), 200
+
 
 
 

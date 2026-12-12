@@ -238,7 +238,21 @@ def interview(analysis_id: str) -> str:
         flash("Cannot initialize mock interview. Parent analysis not found.", "error")
         return redirect(url_for("index"))
 
-    raw_round = request.args.get("round", "").strip().lower()
+    saved_filters_map = flask_session.get("interview_filters") or {}
+    saved_filters = saved_filters_map.get(analysis_id, {}) if isinstance(saved_filters_map, dict) else {}
+    reset_requested = request.args.get("reset_filters", "").strip().lower() in ("1", "true", "yes")
+    if reset_requested:
+        saved_filters = {}
+        if isinstance(saved_filters_map, dict) and analysis_id in saved_filters_map:
+            saved_filters_map.pop(analysis_id, None)
+            flask_session["interview_filters"] = saved_filters_map
+
+    has_explicit_round = "round" in request.args
+    raw_round = (
+        request.args.get("round", "")
+        if has_explicit_round
+        else ("" if reset_requested else saved_filters.get("round", ""))
+    ).strip().lower()
     round_map = {"hr": "HR", "technical": "Technical", "behavioral": "Behavioral"}
     active_round = round_map.get(raw_round, "All")
 
@@ -248,8 +262,31 @@ def interview(analysis_id: str) -> str:
         get_difficulty_metadata,
         generate_difficulty_interview_questions,
     )
-    selected_difficulty = normalize_difficulty(request.args.get("difficulty"))
+    has_explicit_difficulty = "difficulty" in request.args
+    raw_difficulty = (
+        request.args.get("difficulty")
+        if has_explicit_difficulty
+        else (None if reset_requested else saved_filters.get("difficulty"))
+    )
+    selected_difficulty = normalize_difficulty(raw_difficulty)
     difficulty_meta = get_difficulty_metadata(selected_difficulty)
+
+    filters_restored = (
+        not reset_requested
+        and not has_explicit_round
+        and not has_explicit_difficulty
+        and bool(saved_filters)
+        and (active_round != "All" or selected_difficulty != "Intermediate")
+    )
+
+    if not reset_requested:
+        if not isinstance(saved_filters_map, dict):
+            saved_filters_map = {}
+        saved_filters_map[analysis_id] = {
+            "round": active_round,
+            "difficulty": selected_difficulty,
+        }
+        flask_session["interview_filters"] = saved_filters_map
 
     # Interviewer style / persona selection (#686)
     from utils.interviewer_style_service import (
@@ -381,6 +418,8 @@ def interview(analysis_id: str) -> str:
         current_style=selected_style,
         style_meta=style_meta,
         company_name=analysis_record.get("company_name", "General"),
+        filters_restored=filters_restored,
+        filters_reset=reset_requested,
     )
 
 
@@ -447,17 +486,29 @@ def submit_interview_answer(analysis_id: str):
             interviewer_style=target_style,
         )
 
-        # Enhance with deep STAR evaluation and non-verbal speech telemetry
-        speech_telemetry = post_data.get("speech_metrics") or {}
-        star_eval = star_evaluation_agent.evaluate_star(
-            question=target_question["question"],
+        # Attach response-grounded feedback explanation
+        from utils.answer_feedback_explainer import build_feedback_explanation
+        evaluation_results["feedback_explanation"] = build_feedback_explanation(
             answer=candidate_response,
-            question_type=target_question["type"],
-            speech_metrics=speech_telemetry
+            question_type=q_type,
+            evaluation_results=evaluation_results,
         )
-        evaluation_results["star_evaluation"] = star_eval
-        if "star_score" in star_eval:
-            evaluation_results["star_score"] = star_eval["star_score"]
+
+        # Enhance behavioral answers with deep STAR evaluation and speech telemetry;
+        # technical/coding questions are not penalized for missing STAR elements (#1508).
+        speech_telemetry = post_data.get("speech_metrics") or {}
+        if is_behav:
+            star_eval = star_evaluation_agent.evaluate_star(
+                question=target_question["question"],
+                answer=candidate_response,
+                question_type=target_question["type"],
+                speech_metrics=speech_telemetry
+            )
+            evaluation_results["star_evaluation"] = star_eval
+            if star_eval.get("star_score") is not None:
+                evaluation_results["star_score"] = star_eval["star_score"]
+        else:
+            evaluation_results["star_evaluation"] = None
 
         # Timed Answer Mode metadata & telemetry (#431)
         is_timed = bool(post_data.get("is_timed", False))
@@ -3544,6 +3595,49 @@ def api_generate_interview_plan():
     return jsonify(result), 200
 
 
+@interview_bp.route("/online-interview-checklist", methods=["GET"])
+def online_interview_checklist_view():
+    """Renders the data-driven online interview setup & etiquette checklist."""
+    from utils.online_interview_checklist_service import load_online_interview_content
+
+    content = load_online_interview_content()
+    ticked_ids = flask_session.get("online_interview_ticks", [])
+    return render_template(
+        "online_interview_checklist.html",
+        content=content,
+        ticked_ids=ticked_ids,
+    )
+
+
+@interview_bp.route("/api/online-interview-checklist/ticks", methods=["POST"])
+def api_save_online_interview_ticks():
+    """Persists checked item IDs in the user's current session."""
+    payload = request.get_json(silent=True) or {}
+    raw_ticks = payload.get("ticked_ids", []) if isinstance(payload, dict) else []
+    ticked_ids = [str(item) for item in raw_ticks if str(item).strip()]
+    flask_session["online_interview_ticks"] = ticked_ids
+    return jsonify({"success": True, "ticked_ids": ticked_ids}), 200
+
+
+@interview_bp.route("/online-interview-checklist/printable", methods=["GET"])
+def online_interview_checklist_printable():
+    """Downloads a printable HTML checklist containing unticked items."""
+    from utils.online_interview_checklist_service import build_printable_checklist
+
+    raw_param = request.args.get("ticked", "")
+    if raw_param:
+        ticked_ids = [s.strip() for s in raw_param.split(",") if s.strip()]
+    else:
+        ticked_ids = flask_session.get("online_interview_ticks", [])
+
+    printable = build_printable_checklist(ticked_ids=ticked_ids, only_unticked=True)
+    resp = make_response(printable["printable_html"])
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
+    return resp
+
+
+
 @interview_bp.route("/api/interview-plan/restore", methods=["POST"])
 def api_restore_interview_plan():
     """Restores a saved interview plan and checklist ticks from JSON."""
@@ -3559,6 +3653,49 @@ def api_restore_interview_plan():
     if not result.get("success"):
         return jsonify(result), 400
     return jsonify(result), 200
+
+
+@interview_bp.route("/online-interview-checklist", methods=["GET"])
+def online_interview_checklist_view():
+    """Renders the data-driven online interview setup & etiquette checklist."""
+    from utils.online_interview_checklist_service import load_online_interview_content
+
+    content = load_online_interview_content()
+    ticked_ids = flask_session.get("online_interview_ticks", [])
+    return render_template(
+        "online_interview_checklist.html",
+        content=content,
+        ticked_ids=ticked_ids,
+    )
+
+
+@interview_bp.route("/api/online-interview-checklist/ticks", methods=["POST"])
+def api_save_online_interview_ticks():
+    """Persists checked item IDs in the user's current session."""
+    payload = request.get_json(silent=True) or {}
+    raw_ticks = payload.get("ticked_ids", []) if isinstance(payload, dict) else []
+    ticked_ids = [str(item) for item in raw_ticks if str(item).strip()]
+    flask_session["online_interview_ticks"] = ticked_ids
+    return jsonify({"success": True, "ticked_ids": ticked_ids}), 200
+
+
+@interview_bp.route("/online-interview-checklist/printable", methods=["GET"])
+def online_interview_checklist_printable():
+    """Downloads a printable HTML checklist containing unticked items."""
+    from utils.online_interview_checklist_service import build_printable_checklist
+
+    raw_param = request.args.get("ticked", "")
+    if raw_param:
+        ticked_ids = [s.strip() for s in raw_param.split(",") if s.strip()]
+    else:
+        ticked_ids = flask_session.get("online_interview_ticks", [])
+
+    printable = build_printable_checklist(ticked_ids=ticked_ids, only_unticked=True)
+    resp = make_response(printable["printable_html"])
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="online-interview-checklist.html"'
+    return resp
+
 
 
 
