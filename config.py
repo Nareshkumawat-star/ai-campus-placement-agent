@@ -259,6 +259,14 @@ EXCLUDE_STATIC_PERFORMANCE = os.getenv("EXCLUDE_STATIC_PERFORMANCE", "true").low
 SLOW_QUERY_LOGGING_ENABLED = os.getenv("SLOW_QUERY_LOGGING_ENABLED", "false").lower() in ("true", "1", "yes")
 SLOW_QUERY_THRESHOLD_MS = float(os.getenv("SLOW_QUERY_THRESHOLD_MS", "100.0"))
 
+# Uploaded Resume & Generated Report Retention Settings (#1503)
+# Files in uploads/ and reports/ older than FILE_RETENTION_DAYS are removed during
+# retention cleanup unless still tied to a recent analysis or active interview session.
+# Set to 0 to disable age-based file removal.
+FILE_RETENTION_DAYS = max(0, int(os.getenv("FILE_RETENTION_DAYS", "7") or "7"))
+UPLOAD_RETENTION_DAYS = max(0, int(os.getenv("UPLOAD_RETENTION_DAYS", str(FILE_RETENTION_DAYS)) or str(FILE_RETENTION_DAYS)))
+REPORT_RETENTION_DAYS = max(0, int(os.getenv("REPORT_RETENTION_DAYS", str(FILE_RETENTION_DAYS)) or str(FILE_RETENTION_DAYS)))
+
 # Inactive Account Lifecycle & Retention Settings (#888)
 # Default is 0 (off / disabled). When set to a positive integer (e.g. 365),
 # accounts with no login or activity for that period are warned and then deleted.
@@ -356,6 +364,9 @@ class Config:
     MAX_CSV_FILE_SIZE_BYTES = MAX_CSV_FILE_SIZE_BYTES
     MAX_CONTENT_LENGTH = MAX_CONTENT_LENGTH
     INACTIVE_ACCOUNT_DAYS = INACTIVE_ACCOUNT_DAYS
+    FILE_RETENTION_DAYS = FILE_RETENTION_DAYS
+    UPLOAD_RETENTION_DAYS = UPLOAD_RETENTION_DAYS
+    REPORT_RETENTION_DAYS = REPORT_RETENTION_DAYS
     DEBUG = DEBUG
     APP_ENV = APP_ENV
     SECRET_KEY = FLASK_SECRET_KEY
