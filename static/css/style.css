@@ -5714,78 +5714,21 @@ samp {
   }
 }
 
-/* ==========================================================================
-   WCAG Contrast & Non-Color Cues for Charts & Status Indicators (Light/Dark)
-   ========================================================================== */
-.stage-badge-applied {
-  background-color: #dbeafe;
-  color: #1e3a8a;
-  border: 1px solid #93c5fd;
+/* Visually distinct Skipped state for roadmap tasks */
+.roadmap-task-skipped {
+  opacity: 0.78;
+  border-style: dashed !important;
+  border-color: #94a3b8 !important;
+  background-color: #f8fafc !important;
 }
 
-.stage-badge-assessment {
-  background-color: #fef3c7;
-  color: #78350f;
-  border: 1px solid #fcd34d;
+.roadmap-task-skipped .roadmap-task-title {
+  text-decoration: line-through;
+  color: #64748b;
 }
 
-.stage-badge-interview {
-  background-color: #e0e7ff;
-  color: #312e81;
-  border: 1px solid #a5b4fc;
-}
-
-.stage-badge-selected {
-  background-color: #dcfce7;
-  color: #14532d;
-  border: 1px solid #86efac;
-}
-
-.stage-badge-rejected {
-  background-color: #fee2e2;
-  color: #7f1d1d;
-  border: 1px solid #fca5a5;
-}
-
-[data-theme="dark"] .stage-badge-applied,
-[data-bs-theme="dark"] .stage-badge-applied {
-  background-color: #1e3a8a;
-  color: #eff6ff;
-  border-color: #60a5fa;
-}
-
-[data-theme="dark"] .stage-badge-assessment,
-[data-bs-theme="dark"] .stage-badge-assessment {
-  background-color: #78350f;
-  color: #fffbeb;
-  border-color: #fbbf24;
-}
-
-[data-theme="dark"] .stage-badge-interview,
-[data-bs-theme="dark"] .stage-badge-interview {
-  background-color: #312e81;
-  color: #eef2ff;
-  border-color: #818cf8;
-}
-
-[data-theme="dark"] .stage-badge-selected,
-[data-bs-theme="dark"] .stage-badge-selected {
-  background-color: #14532d;
-  color: #f0fdf4;
-  border-color: #4ade80;
-}
-
-[data-theme="dark"] .stage-badge-rejected,
-[data-bs-theme="dark"] .stage-badge-rejected {
-  background-color: #7f1d1d;
-  color: #fef2f2;
-  border-color: #f87171;
-}
-
-[data-theme="dark"] .chart-container,
-[data-bs-theme="dark"] .chart-container {
-  color: #f8fafc;
-  background-color: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 0.5rem;
+.badge-roadmap-skipped {
+  background-color: #e2e8f0;
+  color: #475569;
+  border: 1px dashed #94a3b8;
 }
